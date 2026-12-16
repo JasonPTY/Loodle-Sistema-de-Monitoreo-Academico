@@ -7,10 +7,10 @@ require_once __DIR__ . '/../app/core/auth/auth.php';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - AsistenciaUTP</title>
+    <title>Entrar al sitio | Loodle</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="icon" href="/AsistenciaVirtual-UTP/public/assets/img/logo.png">
+    <link rel="icon" href="/AsistenciaVirtual-UTP/public/assets/img/Logo-icono.png">
     <link rel="stylesheet" href="/AsistenciaVirtual-UTP/public/assets/css/login.css">
 </head>
 <body>
@@ -47,9 +47,8 @@ require_once __DIR__ . '/../app/core/auth/auth.php';
 <?php endif; ?>
 
 <div class="login-container">
-    <img src="/AsistenciaVirtual-UTP/public/assets/img/logo.png" alt="Logo UTP">
+    <img src="/AsistenciaVirtual-UTP/public/assets/img/Logo-loodle.png" alt="Logo UTP">
     <div class="login-header">
-        <h1>Bienvenido</h1>
         <p>Ingresa tus credenciales para acceder</p>
     </div>
 

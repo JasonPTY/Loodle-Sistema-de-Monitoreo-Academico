@@ -17,6 +17,9 @@ $totalEstudiantes    = $repo->getTotalEstudiantes();
 $totalCursos         = $repo->getTotalCursos();
 $totalClasesDictadas = $repo->getTotalClasesDictadas();
 $promedioAsistencia  = $repo->getPromedioAsistenciaGeneral();
+$attendanceClass = $promedioAsistencia > 80
+    ? 'attendance-good'
+    : ($promedioAsistencia >= 50 ? 'attendance-average' : 'attendance-low');
 
 $nombreCompleto = htmlspecialchars(
     ($_SESSION['nombre'] ?? '') . ' ' . ($_SESSION['apellido'] ?? ''),
@@ -32,6 +35,7 @@ $nombreCompleto = htmlspecialchars(
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="/../AsistenciaVirtual-UTP/public/assets/css/dashboard.css">
+    <link rel="stylesheet" href="/AsistenciaVirtual-UTP/public/assets/css/module-layout.css?v=<?= filemtime(__DIR__ . '/../assets/css/module-layout.css') ?>">
 </head>
 <body>
 <main role="main" class="main-content">
@@ -78,9 +82,9 @@ $nombreCompleto = htmlspecialchars(
                 <div class="card-body">
                     <div class="icon"><i class="fas fa-chart-line"></i></div>
                     <h6 class="card-title text-muted">Asistencia General</h6>
-                    <h3 class="card-text"><?= number_format($promedioAsistencia, 2) ?>%</h3>
+                    <h3 class="card-text <?= $attendanceClass ?>-text"><?= number_format($promedioAsistencia, 2) ?>%</h3>
                     <div class="progress mt-2">
-                        <div class="progress-bar bg-success" style="width: <?= number_format($promedioAsistencia, 2) ?>%"></div>
+                        <div class="progress-bar <?= $attendanceClass ?>" style="width: <?= number_format($promedioAsistencia, 2) ?>%"></div>
                     </div>
                 </div>
             </div>

@@ -21,6 +21,9 @@ $totalClases          = $repo->getTotalClases();
 $distribucionCursos   = $repo->getAttendanceDistributionByCourse();
 $promedioAsistencia   = $repo->getAverageAttendance($distribucionCursos);
 $totalEnRiesgo        = count($estudiantesRiesgo);
+$attendanceSummaryClass = $promedioAsistencia > 80
+    ? 'attendance-good'
+    : ($promedioAsistencia >= 50 ? 'attendance-average' : 'attendance-low');
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -32,18 +35,17 @@ $totalEnRiesgo        = count($estudiantesRiesgo);
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
+    <link rel="stylesheet" href="/AsistenciaVirtual-UTP/public/assets/css/module-layout.css?v=<?= filemtime(__DIR__ . '/../assets/css/module-layout.css') ?>">
     <style>
         .card-body { padding: 10px; }
         .card { margin-bottom: 20px; }
 
         @media (max-width: 767px) {
-            #courseChart { height: 100px !important; width: 100% !important; }
             .col-md-4 { flex: 1 1 100%; max-width: 100%; }
             .card-header { font-size: 14px; }
         }
         @media (min-width: 768px) {
             .col-md-4 { flex: 1 1 32%; max-width: 32%; }
-            #courseChart { height: 250px; width: 100%; }
         }
     </style>
 </head>
@@ -52,27 +54,27 @@ $totalEnRiesgo        = count($estudiantesRiesgo);
 
     <!-- Tarjetas de resumen -->
     <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="card bg-primary text-white">
+        <div class="col-md-4">
+            <div class="card report-stat-card attendance-summary">
                 <div class="card-body">
                     <h5 class="card-title"><i class="fas fa-percent me-2"></i>Asistencia Total</h5>
-                    <h2 class="mb-0"><?= number_format($promedioAsistencia, 2) ?>%</h2>
+                    <h2 class="report-stat-value <?= $attendanceSummaryClass ?>-text"><?= number_format($promedioAsistencia, 2) ?>%</h2>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card bg-success text-white">
+        <div class="col-md-4">
+            <div class="card report-stat-card">
                 <div class="card-body">
                     <h5 class="card-title"><i class="fas fa-chalkboard-teacher me-2"></i>Clases Dictadas</h5>
-                    <h2 class="mb-0"><?= $totalClases ?></h2>
+                    <h2 class="report-stat-value"><?= $totalClases ?></h2>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card bg-danger text-white">
+        <div class="col-md-4">
+            <div class="card report-stat-card">
                 <div class="card-body">
                     <h5 class="card-title"><i class="fas fa-exclamation-triangle me-2"></i>Desempeño Bajo</h5>
-                    <h2 class="mb-0"><?= $totalEnRiesgo ?></h2>
+                    <h2 class="report-stat-value"><?= $totalEnRiesgo ?></h2>
                 </div>
             </div>
         </div>
@@ -82,9 +84,11 @@ $totalEnRiesgo        = count($estudiantesRiesgo);
     <div class="row">
         <div class="col-md-12">
             <div class="card">
-                <div class="card-header">Distribución de Asistencia por Cursos</div>
-                <div class="card-body p-0">
-                    <canvas id="courseChart" style="height: 10px; width: 40%;"></canvas>
+                <div class="card-header">Distribución de asistencia por curso</div>
+                <div class="card-body">
+                    <div class="report-chart">
+                        <canvas id="courseChart"></canvas>
+                    </div>
                 </div>
             </div>
         </div>
@@ -101,7 +105,7 @@ $totalEnRiesgo        = count($estudiantesRiesgo);
                         <?php foreach ($estudiantesExcelente as $estudiante): ?>
                             <li class="list-group-item d-flex justify-content-between align-items-center">
                                 <?= htmlspecialchars($estudiante['nombre'] . ' ' . $estudiante['apellido'], ENT_QUOTES) ?>
-                                <span class="badge bg-success">
+                                <span class="badge bg-success attendance-percent">
                                     <?= number_format($estudiante['porcentaje_asistencia'], 2) ?>%
                                 </span>
                             </li>
@@ -118,7 +122,7 @@ $totalEnRiesgo        = count($estudiantesRiesgo);
                     <?php foreach ($estudiantesRegulares as $estudiante): ?>
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <?= htmlspecialchars($estudiante['nombre'] . ' ' . $estudiante['apellido'], ENT_QUOTES) ?>
-                            <span class="badge bg-warning text-dark">
+                            <span class="badge bg-warning text-dark attendance-percent">
                                 <?= number_format($estudiante['porcentaje_asistencia'], 2) ?>%
                             </span>
                         </li>
@@ -135,7 +139,7 @@ $totalEnRiesgo        = count($estudiantesRiesgo);
                         <?php foreach ($estudiantesRiesgo as $estudiante): ?>
                             <li class="list-group-item d-flex justify-content-between align-items-center">
                                 <?= htmlspecialchars($estudiante['nombre'] . ' ' . $estudiante['apellido'], ENT_QUOTES) ?>
-                                <span class="badge bg-danger">
+                                <span class="badge bg-danger attendance-percent">
                                     <?= number_format($estudiante['porcentaje_asistencia'], 2) ?>%
                                 </span>
                             </li>
@@ -151,6 +155,11 @@ $totalEnRiesgo        = count($estudiantesRiesgo);
 <script>
     const SELF = '<?= $self ?>';
     const courseData = <?= json_encode($distribucionCursos) ?>;
+    function attendanceColor(value) {
+        if (value > 80) return '#27ae60';
+        if (value >= 50) return '#d39e00';
+        return '#e74c3c';
+    }
 
     document.addEventListener('DOMContentLoaded', function () {
         const courseCtx = document.getElementById('courseChart').getContext('2d');
@@ -161,13 +170,14 @@ $totalEnRiesgo        = count($estudiantesRiesgo);
                 datasets: [{
                     label: '% Asistencia',
                     data: courseData.map(c => c.porcentaje_asistencia),
-                    backgroundColor: 'rgba(75, 192, 192, 0.6)',
-                    borderColor: 'rgba(75, 192, 192, 1)',
+                    backgroundColor: courseData.map(c => attendanceColor(Number(c.porcentaje_asistencia))),
+                    borderColor: courseData.map(c => attendanceColor(Number(c.porcentaje_asistencia))),
                     borderWidth: 1
                 }]
             },
             options: {
                 responsive: true,
+                maintainAspectRatio: false,
                 scales: {
                     y: {
                         beginAtZero: true,
@@ -178,10 +188,11 @@ $totalEnRiesgo        = count($estudiantesRiesgo);
                     }
                 },
                 plugins: {
+                    legend: { position: 'top' },
                     datalabels: {
                         formatter: value => value + '%',
                         color: '#fff',
-                        font: { weight: 'bold', size: 14 }
+                        font: { weight: 'bold', size: 11 }
                     },
                     tooltip: {
                         callbacks: {

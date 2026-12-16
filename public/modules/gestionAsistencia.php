@@ -109,7 +109,8 @@ $self = basename(__FILE__);
     <title>Registrar Asistencia</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link rel="stylesheet" href="/../AsistenciaVirtual-UTP/public/assets/css/asistencia.css">
+    <link rel="stylesheet" href="/../AsistenciaVirtual-UTP/public/assets/css/asistencia.css?v=<?= filemtime(__DIR__ . '/../assets/css/asistencia.css') ?>">
+    <link rel="stylesheet" href="/AsistenciaVirtual-UTP/public/assets/css/module-layout.css?v=<?= filemtime(__DIR__ . '/../assets/css/module-layout.css') ?>">
 </head>
 <body>
 <main class="main-content">
@@ -133,22 +134,27 @@ $self = basename(__FILE__);
     </div>
 
     <!-- Formulario principal: selección de curso, fecha y hora -->
-    <div id="asistenciaPrincipalForm" class="stats-container">
-        <div class="row">
-            <div class="col-md-4 mb-4">
-                <div class="class-card">
-                    <div class="card-body">
-                        <h6>Seleccionar Curso</h6>
-                        <select class="form-select" id="id_curso" name="id_curso">
-                            <option value="">Seleccione un curso</option>
-                            <?php foreach ($cursos as $curso): ?>
-                                <option value="<?php echo $curso['id_curso']; ?>">
-                                    <?php echo htmlspecialchars($curso['nombre_curso']); ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
+    <div id="asistenciaPrincipalForm" class="attendance-workspace">
+        <div class="course-picker-panel">
+            <div class="course-picker-copy">
+                <span class="course-picker-icon" aria-hidden="true">
+                    <i class="fas fa-book-open"></i>
+                </span>
+                <div>
+                    <h2>Seleccionar curso</h2>
+                    <p><?= count($cursos) ?> cursos disponibles</p>
                 </div>
+            </div>
+            <div class="course-picker-field">
+                <label for="id_curso" class="form-label fw-bold">Curso</label>
+                <select class="form-select course-select" id="id_curso" name="id_curso">
+                    <option value="">Seleccione un curso</option>
+                    <?php foreach ($cursos as $curso): ?>
+                        <option value="<?php echo $curso['id_curso']; ?>">
+                            <?php echo htmlspecialchars($curso['nombre_curso']); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
             </div>
         </div>
 
@@ -159,13 +165,13 @@ $self = basename(__FILE__);
             <form id="asistenciaForm" method="POST">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES) ?>">
                 <div class="row mb-4">
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <div class="form-group">
                             <label class="form-label fw-bold">Fecha</label>
                             <input type="date" class="form-control" name="fecha" id="fecha" required>
                         </div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <div class="form-group">
                             <label class="form-label fw-bold">Hora</label>
                             <input type="time" class="form-control" name="hora_inicio" id="hora_inicio" required>

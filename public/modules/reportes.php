@@ -61,6 +61,9 @@ $promedio_asistencia =
     StatisticsHelper::calculateAverageAttendance(
         $data
     );
+$attendanceSummaryClass = $promedio_asistencia > 80
+    ? 'attendance-good'
+    : ($promedio_asistencia >= 50 ? 'attendance-average' : 'attendance-low');
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -83,11 +86,6 @@ $promedio_asistencia =
         }
 
         @media (max-width: 767px) {
-            #courseChart {
-                height: 100px !important;
-                width: 100% !important;
-            }
-
             .col-md-4 {
                 flex: 1 1 100%;
                 max-width: 100%;
@@ -103,41 +101,37 @@ $promedio_asistencia =
                 flex: 1 1 32%;
                 max-width: 32%;
             }
-
-            #courseChart {
-                height: 250px;
-                width: 100%;
-            }
         }
         </style>
+    <link rel="stylesheet" href="/AsistenciaVirtual-UTP/public/assets/css/module-layout.css?v=<?= filemtime(__DIR__ . '/../assets/css/module-layout.css') ?>">
 </head>
 
 <body>
     <main class="main-content container-fluid">
         <div class="row mb-4">
-            <div class="col-md-3">
-                <div class="card bg-primary text-white">
+            <div class="col-md-4">
+                <div class="card report-stat-card attendance-summary">
                     <div class="card-body">
                         <h5 class="card-title"><i class="fas fa-percent me-2"></i>Asistencia Total</h5>
-                        <h2 class="mb-0"><?php echo number_format($promedio_asistencia, 2); ?>%</h2>
+                        <h2 class="report-stat-value <?= $attendanceSummaryClass ?>-text"><?php echo number_format($promedio_asistencia, 2); ?>%</h2>
                     </div>
                 </div>
             </div>
 
-            <div class="col-md-3">
-                <div class="card bg-success text-white">
+            <div class="col-md-4">
+                <div class="card report-stat-card">
                     <div class="card-body">
                         <h5 class="card-title"><i class="fas fa-chalkboard-teacher me-2"></i>Clases Dictadas</h5>
-                        <h2 class="mb-0"><?php echo $total_clases; ?></h2>
+                        <h2 class="report-stat-value"><?php echo $total_clases; ?></h2>
                     </div>
                 </div>
             </div>
 
-            <div class="col-md-3">
-                <div class="card bg-danger text-white">
+            <div class="col-md-4">
+                <div class="card report-stat-card">
                     <div class="card-body">
                         <h5 class="card-title"><i class="fas fa-exclamation-triangle me-2"></i>Desempeño Bajo</h5>
-                        <h2 class="mb-0"><?php echo $total_estudiantes_riesgo; ?></h2>
+                        <h2 class="report-stat-value"><?php echo $total_estudiantes_riesgo; ?></h2>
                     </div>
                 </div>
             </div>
@@ -146,10 +140,11 @@ $promedio_asistencia =
         <div class="row">
             <div class="col-md-12">
                 <div class="card">
-                    <div class="card-header">Distribución de Asistencia por CursoS</div>
-                    <div class="card-body p-0">
-                        <canvas id="courseChart" style="height: 10px; width:40%;"></canvas>
-                        <!-- Ajusta la altura y el ancho del gráfico -->
+                    <div class="card-header">Distribución de asistencia por curso</div>
+                    <div class="card-body">
+                        <div class="report-chart">
+                            <canvas id="courseChart"></canvas>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -164,7 +159,7 @@ $promedio_asistencia =
                             <?php foreach ($estudiantes_excelente as $estudiante): ?>
                             <li class="list-group-item d-flex justify-content-between align-items-center">
                                 <?php echo htmlspecialchars($estudiante['nombre'] . ' ' . $estudiante['apellido']); ?>
-                                <span class="badge bg-success">
+                                <span class="badge bg-success attendance-percent">
                                     <?php 
                                         echo number_format($estudiante['porcentaje_asistencia'], 2) . '%'; 
                                     ?>
@@ -183,7 +178,7 @@ $promedio_asistencia =
                         <?php foreach ($estudiantes_regulares as $estudiante): ?>
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <?php echo htmlspecialchars($estudiante['nombre'] . ' ' . $estudiante['apellido']); ?>
-                            <span class="badge bg-warning text-dark">
+                            <span class="badge bg-warning text-dark attendance-percent">
                                 <?php 
                                     echo number_format($estudiante['porcentaje_asistencia'], 2) . '%'; 
                                 ?>
@@ -202,7 +197,7 @@ $promedio_asistencia =
                             <?php foreach ($estudiantes_riesgo as $estudiante): ?>
                             <li class="list-group-item d-flex justify-content-between align-items-center">
                                 <?php echo htmlspecialchars($estudiante['nombre'] . ' ' . $estudiante['apellido']); ?>
-                                <span class="badge bg-danger">
+                                <span class="badge bg-danger attendance-percent">
                                     <?php 
                                         echo number_format($estudiante['porcentaje_asistencia'], 2) . '%'; 
                                     ?>
@@ -218,6 +213,12 @@ $promedio_asistencia =
 
     <script>
     const courseData = <?php echo json_encode($data); ?>;
+    function attendanceColor(value) {
+        if (value > 80) return '#27ae60';
+        if (value >= 50) return '#d39e00';
+        return '#e74c3c';
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
         const courseCtx = document.getElementById('courseChart').getContext('2d');
         new Chart(courseCtx, {
@@ -227,13 +228,14 @@ $promedio_asistencia =
                 datasets: [{
                     label: '% Asistencia',
                     data: courseData.map(course => course.porcentaje_asistencia),
-                    backgroundColor: 'rgba(75, 192, 192, 0.6)',
-                    borderColor: 'rgba(75, 192, 192, 1)',
+                    backgroundColor: courseData.map(course => attendanceColor(Number(course.porcentaje_asistencia))),
+                    borderColor: courseData.map(course => attendanceColor(Number(course.porcentaje_asistencia))),
                     borderWidth: 1
                 }]
             },
             options: {
                 responsive: true,
+                maintainAspectRatio: false,
                 scales: {
                     y: {
                         beginAtZero: true,
@@ -249,6 +251,7 @@ $promedio_asistencia =
                     }
                 },
                 plugins: {
+                    legend: { position: 'top' },
                     datalabels: {
                         formatter: (value, context) => {
                             return value + '%';
@@ -256,7 +259,7 @@ $promedio_asistencia =
                         color: '#fff',
                         font: {
                             weight: 'bold',
-                            size: 14
+                            size: 11
                         }
                     },
                     tooltip: {

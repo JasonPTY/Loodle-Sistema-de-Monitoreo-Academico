@@ -1,0 +1,238 @@
+:root {
+    --attendance-good: #27ae60;
+    --attendance-average: #d39e00;
+    --attendance-low: #e74c3c;
+}
+
+html,
+body {
+    min-height: 100%;
+    width: 100%;
+}
+
+html {
+    overflow-y: scroll;
+}
+
+@supports (scrollbar-gutter: stable) {
+    html {
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+    }
+}
+
+body {
+    margin: 0;
+    background-color: #ecf0f1;
+    background-image:
+        linear-gradient(rgba(44, 62, 80, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(44, 62, 80, 0.025) 1px, transparent 1px);
+    background-size: 28px 28px;
+    color: #263238;
+}
+
+body > main {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 1200px !important;
+    margin: 0 auto !important;
+    padding: 24px !important;
+}
+
+body > main.py-4 {
+    padding: 24px !important;
+}
+
+body > main :is(.card, .form-container, .filters-card, .stats-container, .class-card, .course-heading, .table-wrap, .filters, .stat-card, .welcome-section, .quick-actions, .action-button, .profile-header, .profile-card, .notification-item) {
+    border: 0 !important;
+    border-radius: 12px;
+}
+
+body > main :is(.card, .form-container, .filters-card, .stats-container, .class-card, .course-heading, .table-wrap, .filters, .stat-card, .welcome-section, .quick-actions, .action-button, .profile-header, .profile-card, .notification-item) {
+    box-shadow: 0 4px 10px rgba(34, 52, 66, 0.08);
+}
+
+body > main .card-header {
+    padding: 14px 18px;
+}
+
+body > main .card-body {
+    padding: 18px;
+}
+
+.report-stat-card .card-body {
+    display: flex;
+    min-height: 112px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 7px;
+}
+
+.report-stat-card .card-title {
+    margin: 0;
+    color: #64737d;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.report-stat-card .card-title i {
+    margin-right: 7px;
+    color: #397489;
+}
+
+.report-stat-card .report-stat-value {
+    margin: 0;
+    color: #263238;
+    font-size: 1.65rem;
+    font-weight: 650;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.attendance-percent.bg-success,
+.attendance-percent.attendance-good,
+.progress-bar.attendance-good {
+    background-color: var(--attendance-good) !important;
+    --bs-progress-bar-bg: var(--attendance-good);
+    color: #fff !important;
+}
+
+.attendance-percent.bg-warning,
+.attendance-percent.attendance-average,
+.progress-bar.attendance-average {
+    background-color: var(--attendance-average) !important;
+    --bs-progress-bar-bg: var(--attendance-average);
+    color: #fff !important;
+}
+
+.attendance-percent.bg-danger,
+.attendance-percent.attendance-low,
+.progress-bar.attendance-low {
+    background-color: var(--attendance-low) !important;
+    --bs-progress-bar-bg: var(--attendance-low);
+    color: #fff !important;
+}
+
+body > main .attendance-summary {
+    background: #fff !important;
+    color: #263238 !important;
+}
+
+body > main .attendance-summary .card-title { color: #64737d !important; }
+.attendance-good-text { color: var(--attendance-good) !important; }
+.attendance-average-text { color: var(--attendance-average) !important; }
+.attendance-low-text { color: var(--attendance-low) !important; }
+
+.report-chart {
+    position: relative;
+    height: 320px;
+    padding: 12px 18px 18px;
+}
+
+.report-chart canvas {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+#emailModal .modal-dialog {
+    width: min(760px, calc(100vw - 24px));
+    max-width: 760px;
+    margin: 12px auto;
+}
+
+#emailModal .modal-content {
+    max-height: calc(100vh - 24px);
+    overflow: hidden;
+    border: 0;
+    border-radius: 12px;
+    box-shadow: 0 16px 48px rgba(22, 38, 51, 0.2);
+}
+
+#emailModal .modal-header {
+    flex: 0 0 auto;
+    padding: 14px 22px;
+    border-bottom: 1px solid #e1e7eb;
+}
+
+#emailModal .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 22px;
+}
+
+#emailModal #emailForm {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+}
+
+#emailModal #emailForm > .mb-3,
+#emailModal #emailForm > .form-check {
+    min-width: 0;
+    margin: 0 !important;
+}
+
+#emailModal #customEmailDiv,
+#emailModal #studentSelectDiv,
+#emailModal #emailMessage,
+#emailModal .form-check {
+    grid-column: 1 / -1;
+}
+
+#emailModal #emailMessage {
+    min-height: 92px;
+    resize: vertical;
+}
+
+#emailModal .modal-footer {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 12px 22px 16px;
+    border-top: 1px solid #e1e7eb;
+    background: #fff;
+}
+
+@media (max-width: 767px) {
+    body > main {
+        padding: 16px !important;
+    }
+
+    body > main.py-4 {
+        padding: 16px !important;
+    }
+
+    .report-chart {
+        height: 270px;
+        padding: 8px 10px 12px;
+    }
+
+    #emailModal .modal-dialog {
+        width: calc(100vw - 16px);
+        margin: 8px auto;
+    }
+
+    #emailModal .modal-content {
+        max-height: calc(100vh - 16px);
+    }
+
+    #emailModal .modal-body {
+        padding: 14px 16px;
+    }
+
+    #emailModal #emailForm {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    #emailModal #customEmailDiv,
+    #emailModal #studentSelectDiv,
+    #emailModal #emailMessage,
+    #emailModal .form-check {
+        grid-column: 1;
+    }
+
+    #emailModal .modal-footer {
+        padding: 12px 16px 14px;
+    }
+}

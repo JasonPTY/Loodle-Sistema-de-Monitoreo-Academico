@@ -45,13 +45,13 @@ if ($idTipoUsuario === 2) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistema de Asistencia Virtual</title>
+    <title>Loodle | Monitoreo y Control de Asistencia</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="../assets/css/index.css">
-    <link rel="icon" href="/../AsistenciaVirtual-UTP/public/assets/img/logo.png">
-    <script src="../assets/scripts/scripts.js" defer></script>
+    <link rel="stylesheet" href="../assets/css/index.css?v=<?= filemtime(__DIR__ . '/../assets/css/index.css') ?>">
+    <link rel="icon" href="/../AsistenciaVirtual-UTP/public/assets/img/Logo-icono.png">
+    <script src="../assets/scripts/scripts.js?v=<?= filemtime(__DIR__ . '/../assets/scripts/scripts.js') ?>" defer></script>
     <style>
         .notification-pulse { animation: pulse 1.5s infinite; }
         @keyframes pulse {
@@ -69,8 +69,7 @@ if ($idTipoUsuario === 2) {
 <!-- Sidebar -->
 <div class="sidebar" id="sidebar">
     <div class="icon-container">
-        <i class="fas fa-graduation-cap"></i>
-        <h4 class="mb-0">LOODLE</h4>
+        <img class="sidebar-logo" src="../assets/img/Logo-blanco.png" alt="Loodle">
     </div>
     <hr>
     <nav>
@@ -84,6 +83,7 @@ if ($idTipoUsuario === 2) {
 
         <?php if ($idTipoUsuario === 3): ?>
             <a class="nav-link" href="#" data-section="dashboard"><i class="fas fa-tachometer-alt"></i> Inicio</a>
+            <a class="nav-link" href="#" data-section="cursosProfesor"><i class="fas fa-book-open"></i> Cursos</a>
             <a class="nav-link" href="#" data-section="estudiantes"><i class="fas fa-users"></i> Estudiantes</a>
             <a class="nav-link" href="#" data-section="gestion"><i class="fas fa-book"></i> Asistencias</a>
             <a class="nav-link" href="#" data-section="historial"><i class="fas fa-history"></i> Historial</a>
@@ -168,6 +168,7 @@ if ($idTipoUsuario === 2) {
         <div id="historial"      class="section"><iframe src="historial.php"></iframe></div>
         <div id="notificaciones" class="section"><iframe src="notificaciones.php"></iframe></div>
         <div id="reporte"        class="section"><iframe src="reportes.php"></iframe></div>
+        <div id="cursosProfesor" class="section"><iframe data-src="cursosProfesor.php" title="Cursos asignados"></iframe></div>
         <div id="perfilProfesor" class="section"><iframe src="perfil.php"></iframe></div>
     <?php endif; ?>
 
@@ -175,7 +176,6 @@ if ($idTipoUsuario === 2) {
         <div id="inicioEstudiantes"        class="section active"><iframe src="inicioEstudiantes.php"></iframe></div>
         <div id="clase"                    class="section"><iframe src="calendario.php"></iframe></div>
         <div id="notificacionesEstudiantes" class="section"><iframe src="notificaciones.php"></iframe></div>
-        <div id="reporte"                  class="section"><iframe src="reportes.php"></iframe></div>
         <div id="perfilEstudiante"         class="section"><iframe src="perfil.php"></iframe></div>
     <?php endif; ?>
 </div>

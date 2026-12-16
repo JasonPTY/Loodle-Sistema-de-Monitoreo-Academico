@@ -77,6 +77,41 @@ class DashboardRepository
         return (float) ($stmt->get_result()->fetch_assoc()['promedio_asistencia'] ?? 0);
     }
 
+    public function getCoursePerformanceByProfessor(string $cedulaProfesor): array
+    {
+        $stmt = $this->conn->prepare("
+            SELECT
+                c.id_curso,
+                c.nombre_curso,
+                c.id_grupo,
+                COUNT(DISTINCT ec.cedula) AS total_estudiantes,
+                COUNT(DISTINCT a.id_asistencia) AS total_clases,
+                COUNT(DISTINCT ad.id_asistencia_detalle) AS total_registros,
+                COALESCE(SUM(CASE WHEN ad.asistencia = 'Presente' THEN 1 ELSE 0 END), 0) AS total_presentes,
+                ROUND(
+                    COALESCE(
+                        SUM(CASE WHEN ad.asistencia = 'Presente' THEN 1 ELSE 0 END)
+                        * 100.0 / NULLIF(COUNT(DISTINCT ad.id_asistencia_detalle), 0),
+                        0
+                    ),
+                    2
+                ) AS porcentaje_asistencia
+            FROM profesor_curso pc
+            JOIN cursos c ON c.id_curso = pc.id_curso
+            LEFT JOIN estudiantes_cursos ec ON ec.id_curso = c.id_curso
+            LEFT JOIN asistencia a ON a.id_curso = c.id_curso
+            LEFT JOIN asistencia_detalle ad
+                ON ad.id_asistencia = a.id_asistencia
+                AND ad.cedula = ec.cedula
+            WHERE pc.cedula_profesor = ?
+            GROUP BY c.id_curso, c.nombre_curso, c.id_grupo
+            ORDER BY c.nombre_curso
+        ");
+        $stmt->bind_param('s', $cedulaProfesor);
+        $stmt->execute();
+        return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    }
+
     public function getTotalEstudiantes(): int
 {
     $stmt = $this->conn->prepare("

@@ -74,19 +74,23 @@ class StudentsRepository
         return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     }
 
-    public function addStudentToCourse(
-    string $cedula,
-    string $idCurso
-): bool {
-    $stmt = $this->conn->prepare("
-        INSERT INTO estudiantes_cursos (cedula, id_curso)
-        VALUES (?, ?)
-    ");
+    public function addStudentToCourse(string $cedula, string $cedulaProfesor): bool
+    {
+        $stmt = $this->conn->prepare("
+            INSERT INTO estudiantes_cursos (cedula, id_curso)
+            SELECT ?, pc.id_curso
+            FROM profesor_curso pc
+            WHERE pc.cedula_profesor = ?
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM estudiantes_cursos ec
+                  WHERE ec.cedula = ? AND ec.id_curso = pc.id_curso
+              )
+        ");
 
-    $stmt->bind_param('ss', $cedula, $idCurso);
-
-    return $stmt->execute();
-}
+        $stmt->bind_param('sss', $cedula, $cedulaProfesor, $cedula);
+        return $stmt->execute();
+    }
 
     public function countStudents(
         string $cedulaProfesor,
