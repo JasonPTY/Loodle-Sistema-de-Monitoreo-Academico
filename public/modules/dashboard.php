@@ -17,6 +17,9 @@ $totalEstudiantes      = $dashboardRepository->getTotalStudents($cedula_profesor
 $totalCursosImpartidos = $dashboardRepository->getTotalCourses($cedula_profesor);
 $totalClasesDictadas   = $dashboardRepository->getTotalClasses($cedula_profesor);
 $asistencia_promedio   = $dashboardRepository->getAverageAttendance($cedula_profesor);
+$attendanceClass = $asistencia_promedio > 80
+    ? 'attendance-good'
+    : ($asistencia_promedio >= 50 ? 'attendance-average' : 'attendance-low');
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -26,119 +29,96 @@ $asistencia_promedio   = $dashboardRepository->getAverageAttendance($cedula_prof
     <title>Sistema de Asistencia Virtual - UTP</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link rel="stylesheet" href="/../AsistenciaVirtual-UTP/public/assets/css/dashboard.css">
+    <link rel="stylesheet" href="/../AsistenciaVirtual-UTP/public/assets/css/dashboard.css?v=<?= filemtime(__DIR__ . '/../assets/css/dashboard.css') ?>">
+    <link rel="stylesheet" href="/AsistenciaVirtual-UTP/public/assets/css/module-layout.css?v=<?= filemtime(__DIR__ . '/../assets/css/module-layout.css') ?>">
 </head>
 <body>
-<main role="main" class="main-content">
+<main role="main" class="main-content dashboard-page">
+    <header class="dashboard-header">
+        <div class="dashboard-intro">
+            <p class="dashboard-eyebrow">Panel docente</p>
+            <h1>Bienvenido, <?= htmlspecialchars($_SESSION['nombre'] . ' ' . $_SESSION['apellido'], ENT_QUOTES) ?></h1>
+            <p>Universidad Tecnológica de Panamá · Control de asistencia</p>
+        </div>
+        <div class="dashboard-period">
+            <span><i class="fas fa-calendar-alt me-2" aria-hidden="true"></i>Período actual</span>
+            <strong><?= htmlspecialchars(ACADEMIC_PERIOD, ENT_QUOTES) ?></strong>
+            <time id="hora" aria-label="Hora local"></time>
+        </div>
+    </header>
 
-    <!-- Bienvenida -->
-    <div class="welcome-section">
-        <div class="row align-items-center">
-            <div class="col-md-8">
-                <h2>
-                    <i class="fas fa-chalkboard-teacher me-2"></i>
-                    Bienvenido <?= htmlspecialchars($_SESSION['nombre'] . ' ' . $_SESSION['apellido']) ?>,
-                    al Panel de profesores
-                </h2>
-                <p class="lead mb-0">Universidad Tecnológica de Panamá</p>
-                <p class="mb-3">Sistema integral para el seguimiento y control de asistencia docente</p>
-            </div>
-            <div class="col-md-4 text-end">
-                <div class="text-white">
-                    <p class="mb-1"><i class="fas fa-calendar me-2"></i>Período Actual</p>
-                    <h4><?= htmlspecialchars(ACADEMIC_PERIOD, ENT_QUOTES) ?></h4>
-                    <div id="hora-clima" style="font-size: 0.8em; color: #ffffff; margin-top: 10px;">
-                        <p id="hora" style="font-size: 1.2em; font-weight: bold;"></p>
-                    </div>
-                </div>
+    <section class="dashboard-quick-section" aria-labelledby="quickActionsTitle">
+        <div class="dashboard-section-heading">
+            <div>
+                <h2 id="quickActionsTitle">Accesos rápidos</h2>
+                <p>Herramientas frecuentes</p>
             </div>
         </div>
-    </div>
+        <div class="dashboard-action-grid">
+            <button type="button" class="dashboard-action" data-section="gestion">
+                <span class="dashboard-action-icon"><i class="fas fa-qrcode" aria-hidden="true"></i></span>
+                <span>Registrar asistencia</span>
+                <i class="fas fa-arrow-right dashboard-action-arrow" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="dashboard-action" data-section="estudiantes">
+                <span class="dashboard-action-icon"><i class="fas fa-users" aria-hidden="true"></i></span>
+                <span>Gestionar estudiantes</span>
+                <i class="fas fa-arrow-right dashboard-action-arrow" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="dashboard-action" data-section="notificaciones">
+                <span class="dashboard-action-icon"><i class="fas fa-bell" aria-hidden="true"></i></span>
+                <span>Notificar</span>
+                <i class="fas fa-arrow-right dashboard-action-arrow" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="dashboard-action" data-section="historial">
+                <span class="dashboard-action-icon"><i class="fas fa-list-check" aria-hidden="true"></i></span>
+                <span>Consultar asistencia</span>
+                <i class="fas fa-arrow-right dashboard-action-arrow" aria-hidden="true"></i>
+            </button>
+        </div>
+    </section>
 
-    <!-- Acciones Rápidas -->
-    <div class="quick-actions mb-4">
-        <h5 class="mb-3">Acciones Rápidas</h5>
-        <div class="row g-3">
-            <div class="col-md-3">
-                <div class="action-button">
-                    <i class="fas fa-qrcode mb-2"></i>
-                    <p class="mb-0">Registrar Asistencia</p>
-                </div>
+    <section class="dashboard-metrics" aria-label="Resumen académico">
+        <article class="dashboard-stat">
+            <div class="dashboard-stat-heading">
+                <span>Total estudiantes</span>
+                <i class="fas fa-users" aria-hidden="true"></i>
             </div>
-            <div class="col-md-3">
-                <div class="action-button">
-                    <i class="fas fa-chalkboard-teacher mb-2"></i>
-                    <p class="mb-0">Gestionar estudiantes</p>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="action-button">
-                    <i class="fas fa-exclamation-circle mb-2"></i>
-                    <p class="mb-0">Notificar</p>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="action-button">
-                    <i class="fas fa-list-alt mb-2"></i>
-                    <p class="mb-0">Consultar Asistencia</p>
-                </div>
-            </div>
-        </div>
-    </div>
+            <strong class="dashboard-stat-value"><?= $totalEstudiantes ?></strong>
+            <p>En tus cursos</p>
+        </article>
 
-    <!-- Estadísticas -->
-    <div class="row mb-4">
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="card-body">
-                    <div class="icon"><i class="fas fa-users"></i></div>
-                    <h6 class="card-title text-muted">Total Estudiantes</h6>
-                    <h3 class="card-text"><?= $totalEstudiantes ?></h3>
-                    <div class="progress mt-2">
-                        <div class="progress-bar bg-primary" style="width: 75%"></div>
-                    </div>
-                </div>
+        <article class="dashboard-stat dashboard-stat-attendance">
+            <div class="dashboard-stat-heading">
+                <span>Asistencia promedio</span>
+                <i class="fas fa-chart-line" aria-hidden="true"></i>
             </div>
-        </div>
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="card-body">
-                    <div class="icon"><i class="fas fa-chart-line"></i></div>
-                    <h6 class="card-title text-muted">Asistencia Promedio</h6>
-                    <h3 class="card-text"><?= $asistencia_promedio ?>%</h3>
-                    <div class="progress mt-2">
-                        <div class="progress-bar bg-success" style="width: <?= $asistencia_promedio ?>%"></div>
-                    </div>
-                </div>
+            <strong class="dashboard-stat-value <?= $attendanceClass ?>-text"><?= number_format($asistencia_promedio, 2) ?>%</strong>
+            <div class="dashboard-progress" role="progressbar" aria-label="Asistencia promedio" aria-valuenow="<?= min(100, max(0, $asistencia_promedio)) ?>" aria-valuemin="0" aria-valuemax="100">
+                <span class="<?= $attendanceClass ?>" style="width: <?= min(100, max(0, $asistencia_promedio)) ?>%"></span>
             </div>
-        </div>
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="card-body">
-                    <div class="icon"><i class="fas fa-chalkboard-teacher"></i></div>
-                    <h6 class="card-title text-muted">Clases Dictadas</h6>
-                    <h3 class="card-text"><?= $totalClasesDictadas ?></h3>
-                    <div class="progress mt-2">
-                        <div class="progress-bar bg-warning" style="width: 60%"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="card-body">
-                    <div class="icon"><i class="fas fa-clock"></i></div>
-                    <h6 class="card-title text-muted">Cursos Totales</h6>
-                    <h3 class="card-text"><?= $totalCursosImpartidos ?></h3>
-                    <div class="progress mt-2">
-                        <div class="progress-bar bg-danger" style="width: 40%"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+        </article>
 
-    <footer class="footer">
+        <article class="dashboard-stat">
+            <div class="dashboard-stat-heading">
+                <span>Clases dictadas</span>
+                <i class="fas fa-chalkboard-teacher" aria-hidden="true"></i>
+            </div>
+            <strong class="dashboard-stat-value"><?= $totalClasesDictadas ?></strong>
+            <p>Registros de asistencia</p>
+        </article>
+
+        <article class="dashboard-stat">
+            <div class="dashboard-stat-heading">
+                <span>Cursos a cargo</span>
+                <i class="fas fa-book-open" aria-hidden="true"></i>
+            </div>
+            <strong class="dashboard-stat-value"><?= $totalCursosImpartidos ?></strong>
+            <p>Período actual</p>
+        </article>
+    </section>
+
+    <footer class="footer dashboard-footer">
         <div class="row align-items-center">
             <div class="col-md-6">
                 <p class="mb-0">&copy; 2026 Universidad Tecnológica de Panamá</p>
@@ -155,36 +135,29 @@ $asistencia_promedio   = $dashboardRepository->getAverageAttendance($cedula_prof
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
 <script>
-    const API_KEY = "d94d5df682a9c49badb79ba1e1bc250c";
-    const LAT     = "8.9833";
-    const LON     = "-79.5167";
+    document.querySelectorAll('.dashboard-action[data-section]').forEach(action => {
+        action.addEventListener('click', function () {
+            const sectionLink = window.parent.document.querySelector(
+                `.nav-link[data-section="${this.dataset.section}"]`
+            );
+            sectionLink?.click();
+        });
+    });
 
-    async function obtenerHora() {
-        try {
-            const url      = `https://api.openweathermap.org/data/2.5/weather?lat=${LAT}&lon=${LON}&appid=${API_KEY}`;
-            const response = await fetch(url);
-            const data     = await response.json();
+    const horaFormatter = new Intl.DateTimeFormat('es-PA', {
+        timeZone: 'America/Panama',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true,
+    });
 
-            if (data?.timezone !== undefined) {
-                const utcNow   = new Date();
-                const utcTime  = utcNow.getTime() + utcNow.getTimezoneOffset() * 60_000;
-                const localTime = new Date(utcTime + data.timezone * 1_000);
-
-                document.getElementById('hora').textContent = 'Hora local: ' +
-                    localTime.toLocaleTimeString('es-ES', {
-                        hour:   '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                        hour12: true,
-                    });
-            } else {
-                document.getElementById('hora').textContent = 'No se pudo obtener la hora.';
-            }
-        } catch {
-            document.getElementById('hora').textContent = 'Error al cargar la hora.';
-        }
+    function obtenerHora() {
+        document.getElementById('hora').textContent =
+            'Hora local: ' + horaFormatter.format(new Date());
     }
 
+    obtenerHora();
     setInterval(obtenerHora, 1_000);
 </script>
 </body>

@@ -29,21 +29,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($accion === 'agregar_estudiante') {
 
-        $cedula  = trim($_POST['cedula'] ?? '');
-        $idCurso = trim($_POST['id_curso'] ?? '');
+        $cedula = trim($_POST['cedula'] ?? '');
 
-        if ($cedula === '' || $idCurso === '') {
+        if ($cedula === '') {
             echo json_encode([
                 'status' => 'error',
-                'message' => 'Debe indicar la cédula y el curso.'
+                'message' => 'Debe indicar la cédula del estudiante.'
             ]);
             exit();
         }
 
-        if ($repo->addStudentToCourse($cedula, $idCurso)) {
+        if ($repo->addStudentToCourse($cedula, $cedulaProfesor)) {
             echo json_encode([
                 'status' => 'success',
-                'message' => '¡Estudiante agregado exitosamente!'
+                'message' => '¡Estudiante agregado a tus cursos exitosamente!'
             ]);
             exit();
         }
@@ -95,6 +94,7 @@ function buildPageQuery(int $targetPage, array $get): string
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
     <link rel="stylesheet" href="/../AsistenciaVirtual-UTP/public/assets/css/estudiantes.css">
+    <link rel="stylesheet" href="/AsistenciaVirtual-UTP/public/assets/css/module-layout.css?v=<?= filemtime(__DIR__ . '/../assets/css/module-layout.css') ?>">
 </head>
 
 <body>
@@ -175,7 +175,7 @@ function buildPageQuery(int $targetPage, array $get): string
                             <?php foreach ($students as $student): ?>
                                 <?php
                                 $pct = (float) $student['porcentaje_asistencia'];
-                                if ($pct > 85) {
+                                if ($pct > 80) {
                                     $colorPct = 'bg-success';
                                 } elseif ($pct < 50) {
                                     $colorPct = 'bg-danger';
@@ -193,7 +193,7 @@ function buildPageQuery(int $targetPage, array $get): string
                                     <td><?= htmlspecialchars($student['correo'], ENT_QUOTES) ?></td>
                                     <td><?= htmlspecialchars($student['id_grupo'], ENT_QUOTES) ?></td>
                                     <td><?= htmlspecialchars($student['cursos'] ?? '', ENT_QUOTES) ?></td>
-                                    <td><span class="badge <?= $colorPct ?>"><?= number_format($pct, 2) ?>%</span></td>
+                                    <td><span class="badge attendance-percent <?= $colorPct ?>"><?= number_format($pct, 2) ?>%</span></td>
                                     <td><span class="badge <?= $colorEstado ?>"><?= htmlspecialchars($student['estado_academico'], ENT_QUOTES) ?></span></td>
                                 </tr>
                             <?php endforeach; ?>
@@ -275,27 +275,6 @@ function buildPageQuery(int $targetPage, array $get): string
                                     name="cedula"
                                     id="cedula"
                                     required>
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="id_curso" class="form-label">
-                                    Curso
-                                </label>
-
-                                <select class="form-select"
-                                    name="id_curso"
-                                    id="id_curso"
-                                    required>
-
-                                    <option value="">Seleccione un curso</option>
-
-                                    <?php foreach ($cursos as $curso): ?>
-                                        <option value="<?= htmlspecialchars($curso['id_curso'], ENT_QUOTES) ?>">
-                                            <?= htmlspecialchars($curso['nombre_curso'], ENT_QUOTES) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-
-                                </select>
                             </div>
 
                         </div>

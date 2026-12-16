@@ -55,19 +55,6 @@ body {
     margin-bottom: 1rem;
     transition: all 0.3s ease;
     box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-    border-left: 4px solid var(--accent-color);
-}
-
-.notification-card.urgent {
-    border-left-color: var(--urgent-color);
-}
-
-.notification-card.warning {
-    border-left-color: var(--warning-color);
-}
-
-.notification-card.success {
-    border-left-color: var(--success-color);
 }
 
 .notification-card.unread {

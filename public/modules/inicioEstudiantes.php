@@ -33,6 +33,9 @@ foreach ($resumenCursos as $fila) {
     $totalClases      += (int) $fila['total_clases'];
 }
 $progresoGeneral = $totalClases > 0 ? ($totalAsistencias / $totalClases) * 100 : 0;
+$attendanceClass = $progresoGeneral > 80
+    ? 'attendance-good'
+    : ($progresoGeneral >= 50 ? 'attendance-average' : 'attendance-low');
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -43,6 +46,7 @@ $progresoGeneral = $totalClases > 0 ? ($totalAsistencias / $totalClases) * 100 :
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="/../AsistenciaVirtual-UTP/public/assets/css/dashboard.css">
+    <link rel="stylesheet" href="/AsistenciaVirtual-UTP/public/assets/css/module-layout.css?v=<?= filemtime(__DIR__ . '/../assets/css/module-layout.css') ?>">
 </head>
 <body>
 <main role="main" class="main-content">
@@ -91,7 +95,7 @@ $progresoGeneral = $totalClases > 0 ? ($totalAsistencias / $totalClases) * 100 :
                     <h6 class="card-title text-muted">Asistencias Registradas</h6>
                     <h3 class="card-text"><?= $asistenciasPresente ?></h3>
                     <div class="progress mt-2">
-                        <div class="progress-bar bg-success" style="width: <?= number_format($progresoGeneral, 2) ?>%"></div>
+                        <div class="progress-bar <?= $attendanceClass ?>" style="width: <?= number_format($progresoGeneral, 2) ?>%"></div>
                     </div>
                 </div>
             </div>
@@ -101,9 +105,9 @@ $progresoGeneral = $totalClases > 0 ? ($totalAsistencias / $totalClases) * 100 :
                 <div class="card-body">
                     <div class="icon"><i class="fas fa-tasks"></i></div>
                     <h6 class="card-title text-muted">Progreso General</h6>
-                    <h3 class="card-text"><?= number_format($progresoGeneral, 2) ?>%</h3>
+                    <h3 class="card-text <?= $attendanceClass ?>-text"><?= number_format($progresoGeneral, 2) ?>%</h3>
                     <div class="progress mt-2">
-                        <div class="progress-bar bg-warning" style="width: <?= number_format($progresoGeneral, 2) ?>%"></div>
+                        <div class="progress-bar <?= $attendanceClass ?>" style="width: <?= number_format($progresoGeneral, 2) ?>%"></div>
                     </div>
                 </div>
             </div>
@@ -138,14 +142,16 @@ $progresoGeneral = $totalClases > 0 ? ($totalAsistencias / $totalClases) * 100 :
                                 $totAsistencias += (int)   $row['asistencias'];
                                 $totCantidad    += (int)   $row['cantidad_asistencias'];
                                 $totPorcentaje  += (float) $row['porcentaje_asistencia'];
+                                $coursePercentage = (float) ($row['porcentaje_asistencia'] ?? 0);
+                                $courseAttendanceClass = $coursePercentage > 80
+                                    ? 'attendance-good'
+                                    : ($coursePercentage >= 50 ? 'attendance-average' : 'attendance-low');
                             ?>
                             <tr>
                                 <td><?= htmlspecialchars($row['nombre_curso'], ENT_QUOTES) ?></td>
                                 <td><?= (int) $row['asistencias'] ?></td>
                                 <td><?= (int) $row['cantidad_asistencias'] ?></td>
-                                <td><?= $row['porcentaje_asistencia'] !== null
-                                        ? number_format($row['porcentaje_asistencia'], 2) . '%'
-                                        : '0.00%' ?></td>
+                                <td><span class="badge attendance-percent <?= $courseAttendanceClass ?>"><?= number_format($coursePercentage, 2) ?>%</span></td>
                             </tr>
                         <?php endforeach; ?>
                         <tr>

@@ -216,6 +216,7 @@ $clases = $repo->getHistorialClases(
             .action-buttons .btn { flex: 1 1 calc(50% - 3px); }
         }
     </style>
+    <link rel="stylesheet" href="/AsistenciaVirtual-UTP/public/assets/css/module-layout.css?v=<?= filemtime(__DIR__ . '/../assets/css/module-layout.css') ?>">
 </head>
 <body>
 <main class="container py-4">

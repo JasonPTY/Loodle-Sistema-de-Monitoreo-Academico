@@ -137,11 +137,31 @@ if ($idTipoUsuario === 2) {
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/sweetalert2/11.7.32/sweetalert2.min.css" rel="stylesheet">
     <style>
-        .notification-item { padding: 15px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 8px; background-color: #fff; }
-        .notification-item.urgent { border-left: 5px solid #dc3545; }
-        .notification-header { display: flex; justify-content: space-between; margin-bottom: 10px; }
-        .timeline { padding: 20px; }
+        .notification-item { margin-bottom: 12px; border-radius: 10px; background-color: #fff; }
+        .notification-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; }
+        .notification-summary-copy { min-width: 0; }
+        .notification-summary h5 { margin: 0; color: #263238; font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
+        .notification-recipient { display: flex; align-items: flex-start; gap: 8px; margin: 5px 0 0; color: #64727d; font-size: .88rem; overflow-wrap: anywhere; }
+        .notification-recipient i { margin-top: 3px; color: #3498db; }
+        .notification-toggle { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #d7e2e8; border-radius: 8px; background: #f5f9fb; color: #286d84; font-size: .88rem; font-weight: 600; }
+        .notification-toggle:hover { background: #eaf3f7; }
+        .notification-toggle i { transition: transform .18s ease; }
+        .notification-toggle[aria-expanded="true"] i { transform: rotate(180deg); }
+        .notification-details { padding: 0 18px 18px; border-top: 1px solid #e8edf0; }
+        .notification-details[hidden] { display: none !important; }
+        .notification-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 14px 0 10px; }
+        .notification-content h5 { margin: 0 0 8px; color: #263238; font-size: .98rem; }
+        .notification-content p { margin-bottom: 10px; overflow-wrap: anywhere; }
+        .timeline { padding: 12px 16px; }
+
+        @media (max-width: 560px) {
+            .notification-summary { align-items: flex-start; padding: 14px; }
+            .notification-toggle { padding: 8px 10px; }
+            .notification-details { padding: 0 14px 14px; }
+            .timeline { padding: 8px 0; }
+        }
     </style>
+    <link rel="stylesheet" href="/AsistenciaVirtual-UTP/public/assets/css/module-layout.css?v=<?= filemtime(__DIR__ . '/../assets/css/module-layout.css') ?>">
 </head>
 <body>
 <main class="main-content">
@@ -184,7 +204,6 @@ if ($idTipoUsuario === 2) {
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="card-title mb-0">
-                    <i class="fas fa-list me-2"></i>
                     <?= $idTipoUsuario === 2 ? 'Notificaciones Recibidas' : 'Notificaciones Enviadas' ?>
                 </h5>
                 <?php if ($idTipoUsuario === 3): ?>
@@ -279,12 +298,11 @@ if ($idTipoUsuario === 2) {
                                     <input class="form-check-input" type="checkbox" id="emailUrgent">
                                     <label class="form-check-label" for="emailUrgent">Marcar como urgente</label>
                                 </div>
-
-                                <div class="modal-footer">
-                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                                    <button type="button" class="btn btn-primary" id="sendNotification">Enviar</button>
-                                </div>
                             </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="button" class="btn btn-primary" id="sendNotification">Enviar</button>
                         </div>
                     </div>
                 </div>
@@ -297,25 +315,42 @@ if ($idTipoUsuario === 2) {
                     <?php if (empty($notifications)): ?>
                         <p>No tienes notificaciones.</p>
                     <?php else: ?>
-                        <?php foreach ($notifications as $notif): ?>
+                        <?php foreach ($notifications as $index => $notif): ?>
                             <div class="notification-item <?= $notif['es_urgente'] ? 'urgent' : '' ?>">
-                                <div class="notification-header">
-                                    <span class="badge bg-<?= $notif['es_urgente'] ? 'danger' : 'primary' ?>">
-                                        <?= htmlspecialchars($notif['tipo'], ENT_QUOTES) ?>
-                                    </span>
-                                    <span class="text-muted">
-                                        <?= date('d/m/Y H:i', strtotime($notif['fecha_envio'])) ?>
-                                    </span>
+                                <div class="notification-summary">
+                                    <div class="notification-summary-copy">
+                                        <h5><?= htmlspecialchars($notif['asunto'], ENT_QUOTES) ?></h5>
+                                        <p class="notification-recipient">
+                                            ✉︎ 
+                                            <span><?= htmlspecialchars($notif['correo_destinatario'] ?: 'Destinatario no especificado', ENT_QUOTES) ?></span>
+                                        </p>
+                                    </div>
+                                    <button type="button"
+                                        class="notification-toggle"
+                                        aria-expanded="false"
+                                        aria-controls="notification-details-<?= (int) $index ?>">
+                                        <span>Ver mensaje</span>
+                                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                                    </button>
                                 </div>
-                                <div class="notification-content">
-                                    <h5><?= htmlspecialchars($notif['asunto'], ENT_QUOTES) ?></h5>
-                                    <p><?= nl2br(htmlspecialchars($notif['mensaje'], ENT_QUOTES)) ?></p>
-                                    <?php if ($idTipoUsuario === 2): ?>
-                                        <?php $correoRemitente = $repo->getCorreoByCedula($notif['cedula_profesor']); ?>
-                                        <p><strong>Enviado por: </strong><?= htmlspecialchars($correoRemitente, ENT_QUOTES) ?></p>
-                                    <?php elseif ($idTipoUsuario === 3): ?>
-                                        <p><strong>Enviado a: </strong><?= htmlspecialchars($notif['correo_destinatario'], ENT_QUOTES) ?></p>
-                                    <?php endif; ?>
+                                <div class="notification-details" id="notification-details-<?= (int) $index ?>" hidden>
+                                    <div class="notification-header">
+                                        <span class="badge bg-<?= $notif['es_urgente'] ? 'danger' : 'primary' ?>">
+                                            <?= htmlspecialchars($notif['tipo'], ENT_QUOTES) ?>
+                                        </span>
+                                        <span class="text-muted">
+                                            <?= date('d/m/Y H:i', strtotime($notif['fecha_envio'])) ?>
+                                        </span>
+                                    </div>
+                                    <div class="notification-content">
+                                        <p><?= nl2br(htmlspecialchars($notif['mensaje'], ENT_QUOTES)) ?></p>
+                                        <?php if ($idTipoUsuario === 2): ?>
+                                            <?php $correoRemitente = $repo->getCorreoByCedula($notif['cedula_profesor']); ?>
+                                            <p><strong>Enviado por: </strong><?= htmlspecialchars($correoRemitente, ENT_QUOTES) ?></p>
+                                        <?php elseif ($idTipoUsuario === 3): ?>
+                                            <p><strong>Enviado a: </strong><?= htmlspecialchars($notif['correo_destinatario'], ENT_QUOTES) ?></p>
+                                        <?php endif; ?>
+                                    </div>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -346,6 +381,18 @@ if ($idTipoUsuario === 2) {
 <script>
 const SELF = '<?= $self ?>';
 const CSRF_TOKEN = '<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES) ?>';
+
+document.querySelectorAll('.notification-toggle').forEach(button => {
+    button.addEventListener('click', function () {
+        const details = document.getElementById(this.getAttribute('aria-controls'));
+        if (!details) return;
+
+        const expanded = this.getAttribute('aria-expanded') === 'true';
+        details.hidden = expanded;
+        this.setAttribute('aria-expanded', String(!expanded));
+        this.querySelector('span').textContent = expanded ? 'Ver mensaje' : 'Ocultar';
+    });
+});
 
 function toggleRecipients() {
     const type = document.getElementById('recipientType').value;

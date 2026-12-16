@@ -18,7 +18,7 @@ function getAcademicPeriod(?DateTimeInterface $date = null): string
         return "Verano {$year}";
     }
 
-    if ($month <= 6) {
+    if ($month <= 7) {
         return "I Semestre {$year}";
     }
 

@@ -243,37 +243,26 @@ public function getCourseDistribution(
 {
     $sql = "
         SELECT
-            subquery.nombre_curso,
+            c.id_curso,
+            c.nombre_curso,
             ROUND(
-                AVG(subquery.porcentaje_asistencia),
+                COALESCE(
+                    SUM(CASE WHEN ad.asistencia = 'Presente' THEN 1 ELSE 0 END)
+                    * 100.0 / NULLIF(COUNT(ad.id_asistencia_detalle), 0),
+                    0
+                ),
                 2
             ) AS porcentaje_asistencia
-        FROM (
-            SELECT
-                c.nombre_curso,
-                (
-                    SUM(
-                        CASE
-                            WHEN ad.asistencia = 'Presente'
-                            THEN 1
-                            ELSE 0
-                        END
-                    ) / COUNT(*)
-                ) * 100 AS porcentaje_asistencia
-            FROM cursos c
-            JOIN asistencia a
-                ON c.id_curso = a.id_curso
-            JOIN asistencia_detalle ad
-                ON a.id_asistencia = ad.id_asistencia
-            JOIN profesor_curso pc
-                ON c.id_curso = pc.id_curso
-            WHERE pc.cedula_profesor = ?
-            GROUP BY
-                c.id_curso,
-                c.nombre_curso
-        ) AS subquery
-        GROUP BY
-            subquery.nombre_curso
+        FROM cursos c
+        JOIN profesor_curso pc
+            ON c.id_curso = pc.id_curso
+        LEFT JOIN asistencia a
+            ON a.id_curso = c.id_curso
+        LEFT JOIN asistencia_detalle ad
+            ON ad.id_asistencia = a.id_asistencia
+        WHERE pc.cedula_profesor = ?
+        GROUP BY c.id_curso, c.nombre_curso
+        ORDER BY c.nombre_curso
     ";
 
     $stmt = $this->conn->prepare($sql);

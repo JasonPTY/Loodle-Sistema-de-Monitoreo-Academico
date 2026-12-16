@@ -10,7 +10,14 @@ document.querySelectorAll('.nav-link').forEach(link => {
 
         // Activar la sección correspondiente
         const sectionId = this.getAttribute('data-section');
-        document.getElementById(sectionId).classList.add('active');
+        const targetSection = document.getElementById(sectionId);
+        if (!targetSection) return;
+        targetSection.classList.add('active');
+
+        const deferredFrame = targetSection.querySelector('iframe[data-src]');
+        if (deferredFrame && !deferredFrame.hasAttribute('src')) {
+            deferredFrame.src = deferredFrame.dataset.src;
+        }
 
         // Cambiar el título de la sección
         document.getElementById('section-title').textContent = this.textContent.trim();
@@ -20,6 +27,10 @@ document.querySelectorAll('.nav-link').forEach(link => {
             nav.classList.remove('active');
         });
         this.classList.add('active');
+
+        if (window.matchMedia('(max-width: 768px)').matches) {
+            document.getElementById('sidebar').classList.remove('collapsed');
+        }
     });
 });
 
