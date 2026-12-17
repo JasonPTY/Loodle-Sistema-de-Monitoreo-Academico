@@ -1,5 +1,5 @@
 :root {
-    --primary-color: #004a98; /* Color principal UTP */
+    --primary-color: #004a98;
     --secondary-color: #00264d;
     --accent-color: #0066cc;
     --success-color: #28a745;
@@ -336,5 +336,105 @@ body {
     .dashboard-action-grid,
     .dashboard-metrics {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* ===== Tabla de resumen de cursos (dashboard del estudiante) =====
+   Pegar al final de dashboard.css */
+
+.dashboard-table-wrap {
+    overflow-x: auto;
+}
+
+.dashboard-table {
+    width: 100%;
+    margin: 0;
+    border-collapse: collapse;
+    color: #263238;
+    font-size: 0.9rem;
+}
+
+.dashboard-table thead th {
+    padding: 10px 12px;
+    border-bottom: 1px solid #e1e7eb;
+    color: #64737d;
+    font-size: 0.76rem;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.dashboard-table tbody td,
+.dashboard-table tfoot td {
+    padding: 11px 12px;
+    border-bottom: 1px solid #eef1f3;
+    vertical-align: middle;
+}
+
+.dashboard-table tbody tr:hover {
+    background: #f8fafb;
+}
+
+.dashboard-table tfoot td {
+    border-bottom: 0;
+    background: #f5f7f8;
+    font-weight: 650;
+}
+
+.dashboard-table tfoot td:first-child {
+    border-radius: 9px 0 0 9px;
+}
+
+.dashboard-table tfoot td:last-child {
+    border-radius: 0 9px 9px 0;
+}
+
+.dashboard-table .num {
+    text-align: center;
+}
+
+.dashboard-empty {
+    padding: 18px;
+    border-radius: 9px;
+    background: #f5f7f8;
+    color: #73818a;
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+.dashboard-period i {
+    margin-right: 4px;
+}
+/* Evita que la tabla ensanche la página en pantallas pequeñas */
+.dashboard-page {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.dashboard-page > * {
+    min-width: 0;
+}
+
+/* Tabla más compacta en móvil */
+@media (max-width: 600px) {
+    .dashboard-table {
+        font-size: 0.82rem;
+    }
+
+    .dashboard-table thead th {
+        padding: 8px 6px;
+        font-size: 0.66rem;
+        line-height: 1.2;
+        white-space: normal;
+    }
+
+    .dashboard-table tbody td,
+    .dashboard-table tfoot td {
+        padding: 9px 6px;
+    }
+
+    .dashboard-table .badge {
+        font-size: 0.72rem;
     }
 }

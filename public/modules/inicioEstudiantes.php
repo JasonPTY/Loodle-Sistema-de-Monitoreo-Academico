@@ -39,162 +39,151 @@ $attendanceClass = $progresoGeneral > 80
 ?>
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard Estudiante - Sistema de Asistencia Virtual</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <title>Loodle | Monitoreo y Control de Asistencia</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
     <link rel="stylesheet" href="/../AsistenciaVirtual-UTP/public/assets/css/dashboard.css">
     <link rel="stylesheet" href="/AsistenciaVirtual-UTP/public/assets/css/module-layout.css?v=<?= filemtime(__DIR__ . '/../assets/css/module-layout.css') ?>">
 </head>
+
 <body>
-<main role="main" class="main-content">
+    <main role="main" class="dashboard-page">
 
-    <!-- Bienvenida -->
-    <div class="welcome-section">
-        <div class="row align-items-center">
-            <div class="col-md-8">
-                <h2>
-                    <i class="fas fa-user-graduate me-2"></i>
-                    Bienvenido <?= $nombreCompleto ?>, al Panel de Estudiantes
-                </h2>
-                <p class="lead mb-0">Universidad Tecnológica de Panamá</p>
-                <p class="mb-3">Controla tu asistencia y visualiza tu progreso académico</p>
+        <!-- Encabezado -->
+        <header class="dashboard-header">
+            <div class="dashboard-intro">
+                <p class="dashboard-eyebrow">Panel estudiantil</p>
+                <h1>Bienvenido, <?= $nombreCompleto ?></h1>
+                <p>Institución Educativa Demo · Controla tu asistencia y progreso académico</p>
             </div>
-            <div class="col-md-4 text-end">
-                <div class="text-white">
-                    <p class="mb-1"><i class="fas fa-calendar me-2"></i>Período Actual</p>
-                    <h4><?= htmlspecialchars(ACADEMIC_PERIOD, ENT_QUOTES) ?></h4>
-                    <div id="hora-clima" style="font-size: 0.8em; color: #ffffff; margin-top: 10px;">
-                        <p id="hora" style="font-size: 1.2em; font-weight: bold;"></p>
-                    </div>
+            <div class="dashboard-period">
+                <span><i class="fa-solid fa-calendar-days"></i> Período actual</span>
+                <strong><?= htmlspecialchars(ACADEMIC_PERIOD, ENT_QUOTES) ?></strong>
+                <time id="hora">Hora local: --:--:--</time>
+            </div>
+        </header>
+
+        <!-- Accesos rápidos -->
+        <section class="dashboard-quick-section">
+            <div class="dashboard-section-heading">
+                <h2>Accesos rápidos</h2>
+                <p>Herramientas frecuentes</p>
+            </div>
+            <div class="dashboard-action-grid">
+                <button type="button" class="dashboard-action" data-ir="Mis clases">
+                    <span class="dashboard-action-icon"><i class="fa-solid fa-calendar-days"></i></span>
+                    <span>Mis clases</span>
+                    <i class="fa-solid fa-arrow-right dashboard-action-arrow"></i>
+                </button>
+                <button type="button" class="dashboard-action" data-ir="Mis notificaciones">
+                    <span class="dashboard-action-icon"><i class="fa-solid fa-bell"></i></span>
+                    <span>Mis notificaciones</span>
+                    <i class="fa-solid fa-arrow-right dashboard-action-arrow"></i>
+                </button>
+                <button type="button" class="dashboard-action" data-ir="Mi perfil">
+                    <span class="dashboard-action-icon"><i class="fa-solid fa-circle-user"></i></span>
+                    <span>Mi perfil</span>
+                    <i class="fa-solid fa-arrow-right dashboard-action-arrow"></i>
+                </button>
+                <button type="button" class="dashboard-action" data-ir="Mi rendimiento">
+                    <span class="dashboard-action-icon"><i class="fa-solid fa-chart-line"></i></span>
+                    <span>Mi rendimiento</span>
+                    <i class="fa-solid fa-arrow-right dashboard-action-arrow"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- Tarjetas de estadísticas -->
+        <section class="dashboard-metrics" aria-label="Resumen de asistencia">
+            <article class="dashboard-stat">
+                <div class="dashboard-stat-heading">
+                    <span>Total de cursos</span>
+                    <i class="fa-solid fa-book-open"></i>
                 </div>
-            </div>
-        </div>
-    </div>
+                <strong class="dashboard-stat-value"><?= (int) $totalCursos ?></strong>
+                <p>Período actual</p>
+            </article>
 
-    <!-- Tarjetas de estadísticas -->
-    <div class="row mb-4">
-        <div class="col-md-4">
-            <div class="stat-card">
-                <div class="card-body">
-                    <div class="icon"><i class="fas fa-chalkboard"></i></div>
-                    <h6 class="card-title text-muted">Total de Cursos</h6>
-                    <h3 class="card-text"><?= $totalCursos ?></h3>
-                    <div class="progress mt-2">
-                        <div class="progress-bar bg-primary" style="width: 100%"></div>
-                    </div>
+            <article class="dashboard-stat">
+                <div class="dashboard-stat-heading">
+                    <span>Asistencias registradas</span>
+                    <i class="fa-solid fa-circle-check"></i>
                 </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="stat-card">
-                <div class="card-body">
-                    <div class="icon"><i class="fas fa-check-circle"></i></div>
-                    <h6 class="card-title text-muted">Asistencias Registradas</h6>
-                    <h3 class="card-text"><?= $asistenciasPresente ?></h3>
-                    <div class="progress mt-2">
-                        <div class="progress-bar <?= $attendanceClass ?>" style="width: <?= number_format($progresoGeneral, 2) ?>%"></div>
-                    </div>
+                <strong class="dashboard-stat-value"><?= (int) $asistenciasPresente ?></strong>
+                <p>Clases en las que estuviste presente</p>
+            </article>
+
+            <article class="dashboard-stat">
+                <div class="dashboard-stat-heading">
+                    <span>Clases registradas</span>
+                    <i class="fa-solid fa-chalkboard-user"></i>
                 </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="stat-card">
-                <div class="card-body">
-                    <div class="icon"><i class="fas fa-tasks"></i></div>
-                    <h6 class="card-title text-muted">Progreso General</h6>
-                    <h3 class="card-text <?= $attendanceClass ?>-text"><?= number_format($progresoGeneral, 2) ?>%</h3>
-                    <div class="progress mt-2">
-                        <div class="progress-bar <?= $attendanceClass ?>" style="width: <?= number_format($progresoGeneral, 2) ?>%"></div>
-                    </div>
+                <strong class="dashboard-stat-value"><?= (int) $totalClases ?></strong>
+                <p>Registros de asistencia</p>
+            </article>
+
+            <article class="dashboard-stat">
+                <div class="dashboard-stat-heading">
+                    <span>Progreso general</span>
+                    <i class="fa-solid fa-chart-line"></i>
                 </div>
-            </div>
-        </div>
-    </div>
+                <strong class="dashboard-stat-value <?= $attendanceClass ?>-text"><?= number_format($progresoGeneral, 2) ?>%</strong>
+                <div class="dashboard-progress">
+                    <span class="<?= $attendanceClass ?>" style="width: <?= number_format($progresoGeneral, 2, '.', '') ?>%"></span>
+                </div>
+            </article>
+        </section>
 
-    <!-- Tabla resumen de cursos -->
-    <div class="card mb-4">
-        <div class="card-header bg-white">
-            <h5 class="mb-0">Resumen de tus cursos</h5>
-        </div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th>Curso</th>
-                            <th>Asistencias Registradas</th>
-                            <th>Cantidad de Asistencia</th>
-                            <th>Porcentaje de Asistencias</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php
-                        $totAsistencias = 0;
-                        $totCantidad    = 0;
-                        $totPorcentaje  = 0;
-                        $numCursos      = count($resumenCursos);
-                        ?>
-                        <?php foreach ($resumenCursos as $row): ?>
-                            <?php
-                                $totAsistencias += (int)   $row['asistencias'];
-                                $totCantidad    += (int)   $row['cantidad_asistencias'];
-                                $totPorcentaje  += (float) $row['porcentaje_asistencia'];
-                                $coursePercentage = (float) ($row['porcentaje_asistencia'] ?? 0);
-                                $courseAttendanceClass = $coursePercentage > 80
-                                    ? 'attendance-good'
-                                    : ($coursePercentage >= 50 ? 'attendance-average' : 'attendance-low');
-                            ?>
-                            <tr>
-                                <td><?= htmlspecialchars($row['nombre_curso'], ENT_QUOTES) ?></td>
-                                <td><?= (int) $row['asistencias'] ?></td>
-                                <td><?= (int) $row['cantidad_asistencias'] ?></td>
-                                <td><span class="badge attendance-percent <?= $courseAttendanceClass ?>"><?= number_format($coursePercentage, 2) ?>%</span></td>
-                            </tr>
-                        <?php endforeach; ?>
-                        <tr>
-                            <td><strong>Total</strong></td>
-                            <td><strong><?= $totAsistencias ?></strong></td>
-                            <td><strong><?= $totCantidad ?></strong></td>
-                            <td><strong><?= $numCursos > 0
-                                ? number_format($totPorcentaje / $numCursos, 2) . '%'
-                                : '0.00%' ?></strong></td>
-                        </tr>
-                    </tbody>
-                </table>
+        <!-- Pie -->
+        <footer class="footer dashboard-footer">
+            <div>
+                <p>&copy; 2026 Institución Educativa Demo</p>
+                <small class="text-muted">Loodle v2.0</small>
             </div>
-        </div>
-    </div>
+            <a href="#" class="text-muted">Ayuda</a>
+            <a href="#" class="text-muted">Términos</a>
+            <a href="#" class="text-muted">Contacto</a>
+        </footer>
 
-    <footer class="footer">
-        <div class="row align-items-center">
-            <div class="col-md-6">
-                <p class="mb-0">&copy; 2026 Universidad Tecnológica de Panamá</p>
-                <small class="text-muted">Sistema de Asistencia Virtual v2.0</small>
-            </div>
-            <div class="col-md-6 text-end">
-                <a href="#" class="text-muted me-3">Ayuda</a>
-                <a href="#" class="text-muted me-3">Términos</a>
-                <a href="#" class="text-muted">Contacto</a>
-            </div>
-        </div>
-    </footer>
+    </main>
 
-</main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
-<script>
-const SELF = '<?= $self ?>';
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const SELF = '<?= $self ?>';
 
-function obtenerHora() {
-    const now = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    document.getElementById('hora').textContent =
-        `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-}
-setInterval(obtenerHora, 1000);
-obtenerHora();
-</script>
+        // ---------- Hora local ----------
+        function obtenerHora() {
+            document.getElementById('hora').textContent = 'Hora local: ' +
+                new Date().toLocaleTimeString('es-PA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+        setInterval(obtenerHora, 1000);
+        obtenerHora();
+
+        // ---------- Accesos rápidos ----------
+        // Busca en el menú lateral el enlace con ese texto y lo activa (así se respeta la navegación que ya tienes).
+        function irA(texto) {
+            const buscado = texto.toLowerCase();
+            for (const w of [window.parent, window]) {
+                try {
+                    const enlace = Array.from(w.document.querySelectorAll('a'))
+                        .find(a => a.textContent.trim().toLowerCase().includes(buscado));
+                    if (enlace) {
+                        enlace.click();
+                        return;
+                    }
+                } catch (e) {
+                    /* otro origen: se ignora */
+                }
+            }
+        }
+
+        document.querySelectorAll('[data-ir]').forEach(b =>
+            b.addEventListener('click', () => irA(b.dataset.ir)));
+    </script>
 </body>
+
 </html>

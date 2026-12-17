@@ -13,7 +13,7 @@ $courses = $repository->getCoursePerformanceByProfessor($_SESSION['cedula']);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cursos del docente</title>
+    <title>Loodle | Monitoreo y Control de Asistencia</title>
     <style>
         :root {
             color-scheme: light;

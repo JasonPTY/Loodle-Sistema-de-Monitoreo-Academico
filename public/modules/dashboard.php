@@ -26,7 +26,7 @@ $attendanceClass = $asistencia_promedio > 80
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistema de Asistencia Virtual - UTP</title>
+    <title>Loodle | Monitoreo y Control de Asistencia</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="/../AsistenciaVirtual-UTP/public/assets/css/dashboard.css?v=<?= filemtime(__DIR__ . '/../assets/css/dashboard.css') ?>">
@@ -38,7 +38,7 @@ $attendanceClass = $asistencia_promedio > 80
         <div class="dashboard-intro">
             <p class="dashboard-eyebrow">Panel docente</p>
             <h1>Bienvenido, <?= htmlspecialchars($_SESSION['nombre'] . ' ' . $_SESSION['apellido'], ENT_QUOTES) ?></h1>
-            <p>Universidad Tecnológica de Panamá · Control de asistencia</p>
+            <p>Institución Demo · Control de asistencia</p>
         </div>
         <div class="dashboard-period">
             <span><i class="fas fa-calendar-alt me-2" aria-hidden="true"></i>Período actual</span>
@@ -121,14 +121,16 @@ $attendanceClass = $asistencia_promedio > 80
     <footer class="footer dashboard-footer">
         <div class="row align-items-center">
             <div class="col-md-6">
-                <p class="mb-0">&copy; 2026 Universidad Tecnológica de Panamá</p>
-                <small class="text-muted">Sistema de Asistencia Virtual v2.0</small>
+                <p class="mb-0">&copy; 2026 Institución Demo</p>
+                <small class="text-muted">Loodle v2.0</small>
             </div>
             <div class="col-md-6 text-end">
-                <a href="#" class="text-muted me-3">Ayuda</a>
-                <a href="#" class="text-muted me-3">Términos</a>
-                <a href="#" class="text-muted">Contacto</a>
-            </div>
+    <div class="d-flex justify-content-end gap-3 flex-nowrap">
+        <a href="#" class="text-muted text-nowrap">Ayuda</a>
+        <a href="#" class="text-muted text-nowrap">Términos</a>
+        <a href="#" class="text-muted text-nowrap">Contacto</a>
+    </div>
+</div>
         </div>
     </footer>
 

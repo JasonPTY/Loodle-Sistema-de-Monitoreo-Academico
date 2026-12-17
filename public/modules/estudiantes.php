@@ -8,48 +8,391 @@ if (!isset($_SESSION['cedula'])) {
 }
 
 require_once __DIR__ . '/../../app/modules/students/studentsRepository.php';
+require_once __DIR__ . '/../../app/modules/user/userRepository.php';
 
 $self            = basename(__FILE__);
 $repo            = new StudentsRepository();
 $cedulaProfesor  = $_SESSION['cedula'];
+
+/* ---------- Conexión mysqli ---------- */
+
+function obtenerConexion(): ?mysqli
+{
+    // 1) La conexión $conn que ya crea tu config
+    if (isset($GLOBALS['conn']) && $GLOBALS['conn'] instanceof mysqli) {
+        return $GLOBALS['conn'];
+    }
+
+    // 2) Si no está cargada en esta petición, se abre con las mismas variables del .env
+    if (!isset($_ENV['DB_HOST'])) {
+        for ($dir = __DIR__, $i = 0; $i < 6; $i++, $dir = dirname($dir)) {
+            if (is_file($dir . '/vendor/autoload.php')) {
+                require_once $dir . '/vendor/autoload.php';
+                Dotenv\Dotenv::createImmutable($dir)->safeLoad();
+                break;
+            }
+        }
+    }
+    if (empty($_ENV['DB_HOST'])) {
+        return null;
+    }
+
+    try {
+        $db = new mysqli($_ENV['DB_HOST'], $_ENV['DB_USER'], $_ENV['DB_PASS'], $_ENV['DB_NAME'], (int) ($_ENV['DB_PORT'] ?? 3306));
+        if ($db->connect_error) {
+            return null;
+        }
+        $db->set_charset('utf8mb4');
+        return $db;
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
+// SELECT preparado -> array de filas asociativas
+function consultar(mysqli $db, string $sql, string $tipos = '', array $params = []): array
+{
+    $st = $db->prepare($sql);
+    if (!$st) {
+        throw new RuntimeException($db->error);
+    }
+    if ($params) {
+        $st->bind_param($tipos, ...$params);
+    }
+    if (!$st->execute()) {
+        throw new RuntimeException($st->error);
+    }
+    $res   = $st->get_result();
+    $filas = $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
+    $st->close();
+    return $filas;
+}
+
+// getStudents() no trae la cédula: se resuelve por correo con una sola consulta
+function cedulasPorCorreo(mysqli $db, array $students): array
+{
+    $correos = array_values(array_unique(array_filter(array_column($students, 'correo'))));
+    if (!$correos) {
+        return [];
+    }
+    try {
+        $in    = implode(',', array_fill(0, count($correos), '?'));
+        $filas = consultar($db, "SELECT correo, cedula FROM usuarios WHERE correo IN ($in)", str_repeat('s', count($correos)), $correos);
+        return array_column($filas, 'cedula', 'correo');
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+// Cédulas por correo usando UserRepository::getUsers() (devuelve cedula y correo), por bloques
+function cedulasPorCorreoUsuarios(UserRepository $usuarios, array $correosPendientes): array
+{
+    $mapa   = [];
+    $limite = 500;
+    for ($offset = 0; $correosPendientes && $offset < 20000; $offset += $limite) {
+        $bloque = $usuarios->getUsers($limite, $offset);
+        if (!$bloque) {
+            break;
+        }
+        foreach ($bloque as $u) {
+            if (in_array($u['correo'], $correosPendientes, true)) {
+                $mapa[$u['correo']] = $u['cedula'];
+                $correosPendientes  = array_diff($correosPendientes, [$u['correo']]);
+            }
+        }
+        if (count($bloque) < $limite) {
+            break;
+        }
+    }
+    return $mapa;
+}
+
+// Asistencia del estudiante curso por curso, solo en los cursos de este docente.
+// % = presentes / registros (si la tardanza debe contar como asistencia, se cambia aquí).
+function rendimientoPorCurso(mysqli $db, string $cedulaEstudiante, string $cedulaProfesor): array
+{
+    $sql = "SELECT c.id_curso, c.nombre_curso,
+                   COUNT(ad.id_asistencia_detalle)  AS total,
+                   SUM(ad.asistencia = 'Presente')  AS presentes,
+                   SUM(ad.asistencia = 'Ausente')   AS ausentes,
+                   SUM(ad.asistencia = 'Tardanza')  AS tardanzas
+            FROM estudiantes_cursos ec
+            JOIN profesor_curso pc ON pc.id_curso = ec.id_curso AND pc.cedula_profesor = ?
+            JOIN cursos c          ON c.id_curso = ec.id_curso
+            LEFT JOIN asistencia a ON a.id_curso = c.id_curso AND a.cedula_profesor = ?
+            LEFT JOIN asistencia_detalle ad
+                   ON ad.id_asistencia = a.id_asistencia AND ad.cedula = ec.cedula
+            WHERE ec.cedula = ?
+            GROUP BY c.id_curso, c.nombre_curso
+            ORDER BY c.nombre_curso";
+
+    $cursos = [];
+    foreach (consultar($db, $sql, 'sss', [$cedulaProfesor, $cedulaProfesor, $cedulaEstudiante]) as $r) {
+        $total     = (int) $r['total'];
+        $presentes = (int) $r['presentes'];
+        $cursos[] = [
+            'id_curso'     => (int) $r['id_curso'],
+            'nombre_curso' => $r['nombre_curso'],
+            'total'        => $total,
+            'presentes'    => $presentes,
+            'ausentes'     => (int) $r['ausentes'],
+            'tardanzas'    => (int) $r['tardanzas'],
+            'pct'          => $total > 0 ? round($presentes / $total * 100, 2) : null,
+        ];
+    }
+    return $cursos;
+}
+
+// Perfil + rendimiento + últimas notificaciones. null si el estudiante no es de este docente.
+function detalleEstudiante(mysqli $db, string $cedulaEstudiante, string $cedulaProfesor): ?array
+{
+    $sql = "SELECT u.cedula, u.nombre, u.apellido, u.correo,
+                   e.estado_academico, ca.nombre_carrera, g.id_grupo, g.nombre_grupo
+            FROM usuarios u
+            JOIN estudiantes e      ON e.cedula = u.cedula
+            LEFT JOIN carreras ca   ON ca.id_carrera = e.id_carrera
+            LEFT JOIN grupos g      ON g.id_grupo = e.id_grupo
+            WHERE u.cedula = ?
+              AND EXISTS (SELECT 1
+                          FROM estudiantes_cursos ec
+                          JOIN profesor_curso pc ON pc.id_curso = ec.id_curso
+                          WHERE ec.cedula = u.cedula AND pc.cedula_profesor = ?)";
+    $filas = consultar($db, $sql, 'ss', [$cedulaEstudiante, $cedulaProfesor]);
+    if (!$filas) {
+        return null;
+    }
+    $perfil = $filas[0];
+
+    $cursos = rendimientoPorCurso($db, $cedulaEstudiante, $cedulaProfesor);
+
+    $total = $presentes = $ausentes = $tardanzas = 0;
+    foreach ($cursos as $c) {
+        $total     += $c['total'];
+        $presentes += $c['presentes'];
+        $ausentes  += $c['ausentes'];
+        $tardanzas += $c['tardanzas'];
+    }
+
+    $notificaciones = consultar(
+        $db,
+        "SELECT n.asunto, n.tipo, n.es_urgente, n.estado, n.fecha_envio
+         FROM notificaciones_usuarios nu
+         JOIN notificaciones n ON n.id = nu.id_notificacion
+         WHERE nu.cedula_estudiante = ? AND nu.cedula_profesor = ?
+         ORDER BY n.fecha_envio DESC
+         LIMIT 5",
+        'ss',
+        [$cedulaEstudiante, $cedulaProfesor]
+    );
+
+    return [
+        'perfil'         => $perfil,
+        'cursos'         => $cursos,
+        'resumen'        => [
+            'total'     => $total,
+            'presentes' => $presentes,
+            'ausentes'  => $ausentes,
+            'tardanzas' => $tardanzas,
+            'pct'       => $total > 0 ? round($presentes / $total * 100, 2) : null,
+        ],
+        'notificaciones' => $notificaciones,
+    ];
+}
+
+// Nivel según el % de asistencia (mismos umbrales que la tabla)
+function nivelAsistencia(?float $pct): string
+{
+    if ($pct === null) {
+        return 'riesgo';
+    }
+    return $pct > 80 ? 'aldia' : ($pct < 50 ? 'critico' : 'riesgo');
+}
+
+// Registra una notificación por estudiante (tablas notificaciones y notificaciones_usuarios).
+// $plantillas trae un mensaje por nivel (critico, riesgo, aldia); cada estudiante recibe el de su nivel.
+// Si no hay plantilla para su nivel se usa $mensajeGeneral.
+// {nombre} y {asistencia} se reemplazan con los datos de cada estudiante.
+function notificarRendimiento(
+    mysqli $db,
+    string $cedulaProfesor,
+    array $cedulas,
+    string $asunto,
+    array $plantillas,
+    string $mensajeGeneral,
+    array $niveles,
+    bool $urgente,
+    bool $urgenteSoloCriticos
+): int {
+    $enviados = 0;
+
+    $db->begin_transaction();
+    try {
+        $insNot = $db->prepare(
+            "INSERT INTO notificaciones
+                (tipo, asunto, mensaje, es_urgente, estado, cedula_profesor, correo_destinatario)
+             VALUES ('rendimiento', ?, ?, ?, 'no_leida', ?, ?)"
+        );
+        $insUsr = $db->prepare(
+            "INSERT INTO notificaciones_usuarios
+                (id_notificacion, cedula_profesor, cedula_estudiante, fecha_recibido)
+             VALUES (?, ?, ?, NOW())"
+        );
+        if (!$insNot || !$insUsr) {
+            throw new RuntimeException($db->error);
+        }
+
+        $mensaje = $correo = $ced = '';
+        $esUrgente = 0;
+        $idNot = 0;
+        $insNot->bind_param('ssiss', $asunto, $mensaje, $esUrgente, $cedulaProfesor, $correo);
+        $insUsr->bind_param('iss', $idNot, $cedulaProfesor, $ced);
+
+        foreach (array_unique($cedulas) as $ced) {
+            $detalle = detalleEstudiante($db, $ced, $cedulaProfesor);
+            if (!$detalle) {
+                continue; // no es estudiante de este docente
+            }
+
+            $p   = $detalle['perfil'];
+            $pct = $detalle['resumen']['pct'];
+
+            // Nivel que vio el docente en la tabla; si falta o es inválido, se calcula
+            $nivel = $niveles[$ced] ?? '';
+            if (!in_array($nivel, ['critico', 'riesgo', 'aldia'], true)) {
+                $nivel = nivelAsistencia($pct);
+            }
+
+            $base = $plantillas[$nivel] ?? $mensajeGeneral;
+            if ($base === '') {
+                continue;
+            }
+
+            $correo    = $p['correo'];
+            $esUrgente = ($urgente && (!$urgenteSoloCriticos || $nivel === 'critico')) ? 1 : 0;
+            $mensaje   = strtr($base, [
+                '{nombre}'     => $p['nombre'] . ' ' . $p['apellido'],
+                '{asistencia}' => number_format((float) ($pct ?? 0), 2),
+            ]);
+
+            if (!$insNot->execute()) {
+                throw new RuntimeException($insNot->error);
+            }
+            $idNot = $db->insert_id;
+            if (!$insUsr->execute()) {
+                throw new RuntimeException($insUsr->error);
+            }
+
+            // TODO: si ya tienes un servicio de correo, llámalo aquí con $correo, $asunto y $mensaje.
+
+            $enviados++;
+        }
+
+        $db->commit();
+    } catch (Throwable $e) {
+        $db->rollback();
+        return 0;
+    }
+
+    return $enviados;
+}
+
+$userRepo = new UserRepository();
+$db = obtenerConexion();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     header('Content-Type: application/json; charset=utf-8');
 
     if (!hash_equals(Auth::csrfToken(), $_POST['csrf_token'] ?? '')) {
-        echo json_encode([
-            'status' => 'error',
-            'message' => 'Token CSRF inválido.'
-        ]);
+        echo json_encode(['status' => 'error', 'message' => 'Token CSRF inválido.']);
         exit();
     }
 
     $accion = $_POST['accion'] ?? '';
 
-    if ($accion === 'agregar_estudiante') {
+    if ($accion === 'detalle_estudiante') {
 
-        $cedula = trim($_POST['cedula'] ?? '');
+        $cedulaEst = trim($_POST['cedula'] ?? '');
 
-        if ($cedula === '') {
-            echo json_encode([
-                'status' => 'error',
-                'message' => 'Debe indicar la cédula del estudiante.'
-            ]);
+        if ($cedulaEst === '') {
+            echo json_encode(['status' => 'error', 'message' => 'Falta la cédula del estudiante.']);
             exit();
         }
 
-        if ($repo->addStudentToCourse($cedula, $cedulaProfesor)) {
-            echo json_encode([
-                'status' => 'success',
-                'message' => '¡Estudiante agregado a tus cursos exitosamente!'
-            ]);
+        if (!$db) {
+            echo json_encode(['status' => 'error', 'message' => 'No se pudo obtener la conexión a la base de datos.']);
             exit();
         }
+
+        try {
+            $detalle = detalleEstudiante($db, $cedulaEst, $cedulaProfesor);
+        } catch (Throwable $e) {
+            echo json_encode(['status' => 'error', 'message' => 'Error al consultar la base de datos.']);
+            exit();
+        }
+
+        if (!$detalle) {
+            echo json_encode(['status' => 'error', 'message' => 'El estudiante no pertenece a tus cursos.']);
+            exit();
+        }
+
+        echo json_encode(['status' => 'success', 'data' => $detalle]);
+        exit();
+    }
+
+    if ($accion === 'notificar_rendimiento') {
+
+        $cedulasSel = $_POST['cedulas'] ?? [];
+        $mensaje    = trim($_POST['mensaje'] ?? '');
+        $asunto     = trim($_POST['asunto'] ?? '') ?: 'Seguimiento de asistencia';
+        $urgente    = !empty($_POST['urgente']);
+        $soloCrit   = ($_POST['urgente_modo'] ?? '') === 'criticos';
+
+        // Un mensaje por nivel (cuando se notifica a varios)
+        $plantillas = [];
+        $recibidas  = is_array($_POST['mensajes'] ?? null) ? $_POST['mensajes'] : [];
+        foreach (['critico', 'riesgo', 'aldia'] as $nivel) {
+            $t = trim((string) ($recibidas[$nivel] ?? ''));
+            if ($t !== '') {
+                $plantillas[$nivel] = $t;
+            }
+        }
+
+        // Nivel de cada estudiante tal como lo vio el docente en la tabla
+        $niveles = [];
+        if (is_array($_POST['niveles'] ?? null)) {
+            foreach ($_POST['niveles'] as $c => $n) {
+                $niveles[(string) $c] = is_string($n) ? $n : '';
+            }
+        }
+
+        if (!is_array($cedulasSel) || count($cedulasSel) === 0 || ($mensaje === '' && !$plantillas)) {
+            echo json_encode(['status' => 'error', 'message' => 'Selecciona al menos un estudiante y escribe el mensaje.']);
+            exit();
+        }
+
+        if (!$db) {
+            echo json_encode(['status' => 'error', 'message' => 'No se pudo obtener la conexión a la base de datos.']);
+            exit();
+        }
+
+        $enviados = notificarRendimiento(
+            $db,
+            $cedulaProfesor,
+            array_map('trim', $cedulasSel),
+            $asunto,
+            $plantillas,
+            $mensaje,
+            $niveles,
+            $urgente,
+            $soloCrit
+        );
 
         echo json_encode([
-            'status' => 'error',
-            'message' => 'No se pudo agregar el estudiante al curso.'
+            'status'  => $enviados > 0 ? 'success' : 'error',
+            'message' => $enviados > 0
+                ? "Notificación enviada a $enviados estudiante(s)."
+                : 'No se pudo enviar la notificación.'
         ]);
         exit();
     }
@@ -57,7 +400,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Parámetros de paginación y filtros
 $limit        = 30;
-$page         = isset($_GET['page'])         ? (int)$_GET['page']              : 1;
+$page         = isset($_GET['page'])         ? max(1, (int)$_GET['page'])       : 1;
 $offset       = ($page - 1) * $limit;
 $cedulaFilter = isset($_GET['cedulaFilter']) ? trim($_GET['cedulaFilter'])      : null;
 $groupFilter  = isset($_GET['groupFilter'])  ? trim($_GET['groupFilter'])       : null;
@@ -71,6 +414,20 @@ $cedulas          = $repo->getCedulasByProfesor($cedulaProfesor, $search, $group
 $groups           = $repo->getGroupsByProfesor($cedulaProfesor);
 $cursos           = $repo->getCoursesByProfesor($cedulaProfesor);
 $totalPages       = (int) ceil($totalEstudiantes / $limit);
+
+// getStudents() no trae la cédula, y las acciones la necesitan: se completa por correo.
+// 1) Con la conexión mysqli: una sola consulta.  2) Lo que falte, con UserRepository::getUsers().
+$mapaCedulas = $db ? cedulasPorCorreo($db, $students) : [];
+
+$pendientes = array_values(array_diff(array_unique(array_column($students, 'correo')), array_keys($mapaCedulas)));
+if ($pendientes) {
+    $mapaCedulas += cedulasPorCorreoUsuarios($userRepo, $pendientes);
+}
+
+foreach ($students as &$est) {
+    $est['cedula'] = $est['cedula'] ?? ($mapaCedulas[$est['correo']] ?? '');
+}
+unset($est);
 
 // Helper para construir query string de paginación
 function buildPageQuery(int $targetPage, array $get): string
@@ -90,7 +447,7 @@ function buildPageQuery(int $targetPage, array $get): string
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Registro de Estudiantes - Sistema de Gestión de Asistencia</title>
+    <title>Loodle | Monitoreo y Control de Asistencia</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
     <link rel="stylesheet" href="/../AsistenciaVirtual-UTP/public/assets/css/estudiantes.css">
@@ -144,16 +501,32 @@ function buildPageQuery(int $targetPage, array $get): string
                         </select>
                     </div>
 
+                    <!-- Filtro de seguimiento (solo sobre los estudiantes de esta página) -->
                     <div class="col-md-3">
-                        <button type="button"
-                            class="btn btn-primary"
-                            data-bs-toggle="modal"
-                            data-bs-target="#usuarioModal">
-                            <i class="fa-solid fa-plus"></i> Agregar Estudiante
-                        </button>
+                        <label class="form-label fw-bold">Seguimiento</label>
+                        <select class="form-select" id="seguimientoFilter">
+                            <option value="">Todos</option>
+                            <option value="critico">Crítico (&lt; 50%)</option>
+                            <option value="riesgo">En riesgo (50–80%)</option>
+                            <option value="aldia">Al día (&gt; 80%)</option>
+                        </select>
                     </div>
+
                 </div>
             </form>
+        </div>
+
+        <!-- Barra de selección múltiple -->
+        <div class="selection-bar d-none" id="selectionBar">
+            <span><strong id="selectionCount">0</strong> estudiantes seleccionados</span>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnCancelarSeleccion">
+                    <i class="fa-solid fa-xmark"></i> Cancelar
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnNotificarSeleccionados">
+                    <i class="fa-solid fa-bell"></i> Notificar seleccionados
+                </button>
+            </div>
         </div>
 
         <!-- Tabla -->
@@ -162,12 +535,16 @@ function buildPageQuery(int $targetPage, array $get): string
                 <table class="table">
                     <thead>
                         <tr>
+                            <th style="width:40px">
+                                <input type="checkbox" class="form-check-input" id="selectAll" aria-label="Seleccionar todos">
+                            </th>
                             <th>Nombre Completo</th>
                             <th>Correo Institucional</th>
                             <th>IdGrupo</th>
                             <th>IdCurso</th>
                             <th>% Asistencia</th>
-                            <th>Estado Académico</th>
+                            <th>Estado de cuenta</th>
+                            <th class="text-end">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -177,29 +554,76 @@ function buildPageQuery(int $targetPage, array $get): string
                                 $pct = (float) $student['porcentaje_asistencia'];
                                 if ($pct > 80) {
                                     $colorPct = 'bg-success';
+                                    $nivel    = 'aldia';
                                 } elseif ($pct < 50) {
                                     $colorPct = 'bg-danger';
+                                    $nivel    = 'critico';
                                 } else {
                                     $colorPct = 'bg-warning';
+                                    $nivel    = 'riesgo';
                                 }
                                 $colorEstado = match ($student['estado_academico']) {
                                     'Activo'   => 'bg-success',
                                     'Retirado' => 'bg-danger',
                                     default    => 'bg-warning'
                                 };
+                                $nombreCompleto = $student['nombre'] . ' ' . $student['apellido'];
+                                $cedulaEst      = $student['cedula'] ?? '';
+                                $grupoMostrar   = $student['id_grupo'];
                                 ?>
-                                <tr>
-                                    <td><?= htmlspecialchars($student['nombre'] . ' ' . $student['apellido'], ENT_QUOTES) ?></td>
+                                <tr data-nivel="<?= $nivel ?>"
+                                    data-cedula="<?= htmlspecialchars($cedulaEst, ENT_QUOTES) ?>"
+                                    data-nombre="<?= htmlspecialchars($nombreCompleto, ENT_QUOTES) ?>"
+                                    data-pct="<?= number_format($pct, 2) ?>"
+                                    data-curso="<?= htmlspecialchars($student['cursos'] ?? '', ENT_QUOTES) ?>"
+                                    data-correo="<?= htmlspecialchars($student['correo'], ENT_QUOTES) ?>"
+                                    data-grupo="<?= htmlspecialchars($grupoMostrar, ENT_QUOTES) ?>"
+                                    data-estado="<?= htmlspecialchars($student['estado_academico'], ENT_QUOTES) ?>">
+                                    <td>
+                                        <input type="checkbox" class="form-check-input row-check"
+                                            aria-label="Seleccionar a <?= htmlspecialchars($nombreCompleto, ENT_QUOTES) ?>">
+                                    </td>
+                                    <td><?= htmlspecialchars($nombreCompleto, ENT_QUOTES) ?></td>
                                     <td><?= htmlspecialchars($student['correo'], ENT_QUOTES) ?></td>
-                                    <td><?= htmlspecialchars($student['id_grupo'], ENT_QUOTES) ?></td>
+                                    <td><?= htmlspecialchars($grupoMostrar, ENT_QUOTES) ?></td>
                                     <td><?= htmlspecialchars($student['cursos'] ?? '', ENT_QUOTES) ?></td>
                                     <td><span class="badge attendance-percent <?= $colorPct ?>"><?= number_format($pct, 2) ?>%</span></td>
                                     <td><span class="badge <?= $colorEstado ?>"><?= htmlspecialchars($student['estado_academico'], ENT_QUOTES) ?></span></td>
+                                    <td class="text-end">
+                                        <div class="dropdown">
+                                            <button class="btn-actions" type="button"
+                                                data-bs-toggle="dropdown" aria-expanded="false">
+                                                Acciones <i class="fa-solid fa-chevron-down"></i>
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end actions-menu">
+                                                <li class="actions-header"><?= htmlspecialchars($nombreCompleto, ENT_QUOTES) ?></li>
+                                                <li>
+                                                    <button type="button" class="dropdown-item action-item" data-accion="perfil">
+                                                        <span class="action-icon icon-profile"><i class="fa-solid fa-id-card"></i></span>
+                                                        <span class="action-text"><strong>Ver perfil</strong><small>Datos y notificaciones enviadas</small></span>
+                                                    </button>
+                                                </li>
+                                                <li>
+                                                    <button type="button" class="dropdown-item action-item" data-accion="rendimiento">
+                                                        <span class="action-icon icon-performance"><i class="fa-solid fa-chart-line"></i></span>
+                                                        <span class="action-text"><strong>Consultar rendimiento</strong><small>Asistencia por curso</small></span>
+                                                    </button>
+                                                </li>
+                                                <li><hr class="dropdown-divider"></li>
+                                                <li>
+                                                    <button type="button" class="dropdown-item action-item" data-accion="notificar">
+                                                        <span class="action-icon icon-notify"><i class="fa-solid fa-bell"></i></span>
+                                                        <span class="action-text"><strong>Notificar rendimiento</strong><small>Redactar y enviar mensaje</small></span>
+                                                    </button>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="6" class="text-center">No hay resultados</td>
+                                <td colspan="8" class="text-center">No hay resultados</td>
                             </tr>
                         <?php endif; ?>
                     </tbody>
@@ -237,126 +661,82 @@ function buildPageQuery(int $targetPage, array $get): string
             </div>
         </div>
 
-        <div class="modal fade" id="usuarioModal" tabindex="-1" aria-labelledby="usuarioModalLabel" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-
-                    <div class="modal-header">
-                        <h5 class="modal-title" id="usuarioModalLabel">
-                            Agregar Estudiante
-                        </h5>
-
-                        <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="modal"
-                            aria-label="Cerrar">
-                        </button>
-                    </div>
-
-                    <form id="formularioUsuario" method="POST">
-
-                        <div class="modal-body">
-
-                            <input type="hidden"
-                                name="csrf_token"
-                                value="<?= htmlspecialchars(Auth::csrfToken(), ENT_QUOTES) ?>">
-
-                            <input type="hidden"
-                                name="accion"
-                                value="agregar_estudiante">
-
-                            <div class="mb-3">
-                                <label for="cedula" class="form-label">
-                                    Cédula
-                                </label>
-
-                                <input type="text"
-                                    class="form-control"
-                                    name="cedula"
-                                    id="cedula"
-                                    required>
-                            </div>
-
-                        </div>
-
-                        <div class="modal-footer">
-
-                            <button type="button"
-                                class="btn btn-secondary"
-                                data-bs-dismiss="modal">
-                                Cancelar
-                            </button>
-
-                            <button type="submit"
-                                class="btn btn-primary">
-                                Agregar Estudiante
-                            </button>
-
-                        </div>
-
-                    </form>
-
-                </div>
-            </div>
-        </div>
-
     </main>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
-</body>
-
-<script>
-    document.getElementById('formularioUsuario').addEventListener('submit', function(e) {
-
-        e.preventDefault();
-
-        const form = this;
-        const formData = new FormData(form);
-
-        fetch(window.location.href, {
-                method: 'POST',
-                body: formData
-            })
-            .then(response => response.json())
-            .then(data => {
-
-                if (data.status === 'success') {
-
-                    // Cerrar modal de agregar estudiante
-                    const modalElement = document.getElementById('usuarioModal');
-                    const modal = bootstrap.Modal.getInstance(modalElement);
-
-                    if (modal) {
-                        modal.hide();
-                    }
-
-                    // Mostrar TU modal de mensaje
-                    mostrarModal(
-                        'success',
-                        data.message || '¡Estudiante agregado exitosamente!'
-                    );
-
-                    // Limpiar formulario
-                    form.reset();
-
-                } else {
-
-                    mostrarModal(
-                        'error',
-                        data.message || 'Error al agregar el estudiante.'
-                    );
-                }
-
-            })
-            .catch(() => {
-
-                mostrarModal(
-                    'error',
-                    'Error al procesar la solicitud.'
-                );
-
+    <?php require __DIR__ . '/estudiante_modal.php'; ?>
+    <script>
+        // ---------- Menú de acciones: popper fijo para que no lo recorte .table-responsive ----------
+        document.querySelectorAll('.btn-actions').forEach(btn => {
+            new bootstrap.Dropdown(btn, {
+                popperConfig: (def) => ({ ...def, strategy: 'fixed' })
             });
+        });
 
-    });
-</script>
+        // ---------- Filtro de seguimiento (solo filas de la página actual) ----------
+        const rows = Array.from(document.querySelectorAll('tbody tr[data-nivel]'));
+        document.getElementById('seguimientoFilter').addEventListener('change', function() {
+            rows.forEach(tr => {
+                tr.classList.toggle('d-none', this.value !== '' && tr.dataset.nivel !== this.value);
+            });
+            refreshSelection();
+        });
+
+        // ---------- Selección múltiple ----------
+        const selectAll = document.getElementById('selectAll');
+        const bar = document.getElementById('selectionBar');
+        const countEl = document.getElementById('selectionCount');
+
+        function visibleRows() {
+            return rows.filter(tr => !tr.classList.contains('d-none'));
+        }
+
+        function selectedRows() {
+            return visibleRows().filter(tr => tr.querySelector('.row-check').checked);
+        }
+
+        function refreshSelection() {
+            const sel = selectedRows();
+            countEl.textContent = sel.length;
+            bar.classList.toggle('d-none', sel.length === 0);
+            const vis = visibleRows();
+            selectAll.checked = vis.length > 0 && sel.length === vis.length;
+        }
+
+        selectAll.addEventListener('change', function() {
+            visibleRows().forEach(tr => tr.querySelector('.row-check').checked = this.checked);
+            refreshSelection();
+        });
+        rows.forEach(tr => tr.querySelector('.row-check').addEventListener('change', refreshSelection));
+
+        // ---------- Acciones por estudiante (los modales viven en estudiante_modal.php) ----------
+        document.addEventListener('click', function(e) {
+            const item = e.target.closest('[data-accion]');
+            const tr = item ? item.closest('tr') : null;
+            if (!tr) return;
+            if (item.dataset.accion === 'perfil') abrirPerfil(tr);
+            if (item.dataset.accion === 'rendimiento') abrirRendimiento(tr);
+            if (item.dataset.accion === 'notificar') abrirNotificacion([tr]);
+        });
+
+        document.getElementById('btnNotificarSeleccionados').addEventListener('click', () => {
+            const sel = selectedRows();
+            if (sel.length) abrirNotificacion(sel);
+        });
+
+        // ---------- Cancelar selección ----------
+        function limpiarSeleccion() {
+            rows.forEach(tr => tr.querySelector('.row-check').checked = false);
+            selectAll.checked = false;
+            refreshSelection();
+        }
+
+        document.getElementById('btnCancelarSeleccion').addEventListener('click', limpiarSeleccion);
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && !document.querySelector('.modal.show')) limpiarSeleccion();
+        });
+    </script>
+</body>
 
 </html>
